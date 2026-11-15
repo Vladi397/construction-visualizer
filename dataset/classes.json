@@ -1,0 +1,16 @@
+{
+  "_comment": "The Phase 2 class set, from section 5 of the project plan. One source of truth for the labelling tool and the training pipeline. Label maps are single-channel PNGs holding these ids; 255 marks pixels to ignore in training.",
+  "ignore_index": 255,
+  "classes": [
+    { "id": 0, "name": "background", "label": "Background", "colour": "#000000",
+      "note": "Everything that is not a finishable surface. Unlabelled pixels are background." },
+    { "id": 1, "name": "facade", "label": "Facade", "colour": "#E8662F" },
+    { "id": 2, "name": "plinth", "label": "Plinth", "colour": "#E8C547" },
+    { "id": 3, "name": "path", "label": "Path or driveway", "colour": "#3FA34D" },
+    { "id": 4, "name": "step", "label": "Step", "colour": "#9B6FE0" },
+    { "id": 5, "name": "floor", "label": "Interior floor", "colour": "#2F8FE8" },
+    { "id": 6, "name": "interior_wall", "label": "Interior wall", "colour": "#E04F8E" },
+    { "id": 7, "name": "exclusion", "label": "Opening or obstacle", "colour": "#F2F2F2",
+      "note": "Windows, doors, fixtures and planting. Never covered by a material." }
+  ]
+}

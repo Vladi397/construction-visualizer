@@ -19,6 +19,14 @@ env/
 .pytest_cache/
 .ipynb_checkpoints/
 
+# --- Phase 2 dataset ----------------------------------------------
+# Customer photos and their labels stay off GitHub: they show people's
+# houses, and the originals carry GPS. Only code and classes.json are tracked.
+dataset/raw/
+dataset/images/
+dataset/labels/
+dataset/manifest.json
+
 # --- Machine learning artefacts (phase 3) -------------------------
 # Weights and checkpoints are too large for git. Keep them out and
 # record their provenance in the decision record instead.

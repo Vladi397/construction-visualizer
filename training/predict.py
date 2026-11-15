@@ -1,0 +1,73 @@
+"""Run a fine-tuned checkpoint on a photo: the step M4 puts in place of the hand-drawn mask.
+
+    .venv\\Scripts\\python training/predict.py photo.jpg --run runs/first-run/best
+    .venv\\Scripts\\python training/predict.py photo.jpg --run runs/first-run/best --overlay check.jpg
+
+Writes a class-id PNG the size of the photo (same ids as dataset/classes.json),
+and with --overlay a coloured preview for checking it by eye.
+"""
+import argparse
+import json
+import os
+import sys
+
+import numpy as np
+import torch
+from PIL import Image
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import data  # noqa: E402
+
+
+def load(run, device="cpu"):
+    from transformers import SegformerForSemanticSegmentation
+    model = SegformerForSemanticSegmentation.from_pretrained(run).to(device).eval()
+    with open(os.path.join(run, "classes.json"), encoding="utf-8") as f:
+        classes = json.load(f)["classes"]
+    return model, classes
+
+
+@torch.inference_mode()
+def segment(model, rgb, long_side=1024, device="cpu"):
+    """Class ids for every pixel of a PIL image, at its own size."""
+    s = long_side / max(rgb.size)
+    small = rgb.resize((round(rgb.width * s), round(rgb.height * s)), Image.BILINEAR)
+    logits = model(pixel_values=data.to_tensor(small)[None].to(device)).logits
+    logits = torch.nn.functional.interpolate(logits, size=(rgb.height, rgb.width), mode="bilinear", align_corners=False)
+    return logits.argmax(1)[0].cpu().numpy().astype(np.uint8)
+
+
+def overlay(rgb, label, classes):
+    a = np.asarray(rgb, np.float32).copy()
+    for c in classes:
+        if c["id"] == 0:
+            continue
+        m = label == c["id"]
+        colour = np.array([int(c["colour"][i:i + 2], 16) for i in (1, 3, 5)], np.float32)
+        a[m] = a[m] * 0.45 + colour * 0.55
+    return Image.fromarray(a.astype(np.uint8))
+
+
+def main():
+    p = argparse.ArgumentParser(description="Segment a photo with a fine-tuned checkpoint")
+    p.add_argument("image")
+    p.add_argument("--run", required=True, help="a checkpoint folder written by train.py, e.g. runs/x/best")
+    p.add_argument("--out", help="label PNG to write (default: next to the photo)")
+    p.add_argument("--overlay", help="also write a coloured preview here")
+    p.add_argument("--long-side", type=int, default=1024)
+    a = p.parse_args()
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    model, classes = load(a.run, device)
+    rgb = Image.open(a.image).convert("RGB")
+    label = segment(model, rgb, a.long_side, device)
+    out = a.out or os.path.splitext(a.image)[0] + ".label.png"
+    Image.fromarray(label, "L").save(out)
+    found = {c["name"]: round(float((label == c["id"]).mean()), 3) for c in classes if (label == c["id"]).any()}
+    print("wrote", out, found)
+    if a.overlay:
+        overlay(rgb, label, classes).save(a.overlay)
+        print("wrote", a.overlay)
+
+
+if __name__ == "__main__":
+    main()

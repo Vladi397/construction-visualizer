@@ -5,5 +5,13 @@
 opencv-python>=4.10
 numpy>=2.0
 
-# Phase 1 and 3 dependencies (segmentation, plane estimation) are added
-# once the stack is fixed at M1. They are deliberately not pinned yet.
+# Segmentation: the labelling tool, the model comparison and fine-tuning.
+# The stack is fixed by research/phase1-model-choice. Verified with torch 2.15,
+# transformers 5.21, pillow 13 and scipy 1.18. For training on the GPU, install
+# the CUDA build of torch instead: https://pytorch.org/get-started/locally/
+torch>=2.5
+transformers>=5.0
+pillow>=11
+scipy>=1.13          # only for research/phase1-model-choice (Mask2Former's loss)
+
+# Plane estimation dependencies are added once that half of M1 is decided.

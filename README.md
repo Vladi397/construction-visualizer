@@ -32,8 +32,8 @@ product regardless of how training goes.
 
 | | Milestone | Status |
 |---|---|---|
-| M1 | Research complete, stack fixed | Segmentation half closed 28 Oct — see [the decision record](research/phase1-segmentation/README.md). Geometry half open. |
-| M2 | Dataset labelled (~500 images) | Not started |
+| M1 | Research complete, stack fixed | Segmentation closed: SAM 2 labels, SegFormer-B1 is fine-tuned ([labeller](research/phase1-segmentation/README.md), [model](research/phase1-model-choice/README.md)). Shading and reference sheets recorded. Plane estimation open. |
+| M2 | Dataset labelled (~500 images) | Tooling ready: photo intake and labelling tool. No photos yet |
 | **M3** | **Thin end-to-end slice** | **Done** |
 | M4 | Model integrated | Not started |
 | M5 | Rendering quality complete | Partial — scale anchoring still uses a typed measurement |
@@ -49,15 +49,32 @@ an off-the-shelf model, and it pushes the Phase 2 labelling estimate from 9
 hours to 12–14. Full reasoning in
 [the decision record](research/phase1-segmentation/README.md).
 
+The second benchmark chose the model to fine-tune. Zero-shot, SegFormer B0, B1,
+B2 and Mask2Former score the same on our houses (wall IoU 0.37–0.38, 6% of
+openings found), so fit and speed decided it: a Mask2Former training step needs
+4.0 GB, more than the laptop's 4 GB GPU can give, while **SegFormer-B1** needs
+1.3 GB. See [the decision record](research/phase1-model-choice/README.md).
+
+The tooling for Phases 2 and 3 is built and tested ahead of the photos:
+[photo intake](dataset/README.md), a SAM 2 [labelling tool](labeller/README.md)
+that answers a click in about 0.2 s, and the [fine-tuning
+pipeline](training/README.md). On a four-photo practice set the pipeline already
+leaves the roof out and cuts the windows out of a house it never trained on,
+which is what neither SAM 2 nor any pre-trained model could do.
+
 The next tasks on the critical path, in order:
 
 1. Photograph proper material reference sheets: about 3 by 3 m of finished work,
-   in even light, with a tape measure in frame. Longest lead time in the project,
-   weather-dependent, and nothing else can absorb the delay.
-2. Begin Phase 2 labelling, prompting per part rather than per surface and
-   erasing openings by hand, as the decision record sets out.
-3. Close the geometry half of M1: monocular surface normals versus vanishing
-   lines. Less urgent, because the proof of concept already works manually.
+   in even light, with a tape measure in frame, at 10 px/cm or more (see [the
+   decision record](research/phase1-reference-sheets/README.md)). Longest lead
+   time in the project, weather-dependent, and nothing else can absorb the delay.
+2. Collect about 500 photos from the company archive and own capture, plus
+   before/after pairs of finished jobs for validation, and run them through
+   `dataset/intake.py`.
+3. Label them with the labelling tool, one part at a time, openings as class 7.
+4. Install the CUDA build of PyTorch and make the first real training run.
+5. Close the last open part of M1: monocular surface normals versus vanishing
+   lines. Least urgent, because the proof of concept already works manually.
 
 ## Run the proof of concept
 
@@ -119,6 +136,11 @@ effort is deliberately concentrated.
 | `poc/assets/materials/` | Seamless sheets, plus `*_raw.jpg` as cut from the photos |
 | `poc/demo-images/` | Before/after and pipeline images for slides |
 | `research/phase1-segmentation/` | The M1 segmentation benchmark: script, decision record, result images |
+| `research/phase1-model-choice/` | SegFormer vs Mask2Former: script, decision record, result images |
+| `research/phase1-shading/`, `research/phase1-reference-sheets/` | Decision records for the light map and for capturing material sheets |
+| `dataset/` | Photo intake and the class set; photos and labels themselves are git-ignored |
+| `labeller/` | The SAM 2 assisted labelling tool, run locally |
+| `training/` | Fine-tuning, evaluation and prediction for the segmentation model |
 | `presentation/` | Sprint demo deck and its images |
 | `Stone Visualizer Demo.pdf` / `.pptx` | The delivered 1 October presentation |
 

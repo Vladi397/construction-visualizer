@@ -1,0 +1,218 @@
+{
+  "summary": [
+    {
+      "model": "SegFormer-B0",
+      "repo": "nvidia/segformer-b0-finetuned-ade-512-512",
+      "wall_iou": 0.37,
+      "ground_iou": 0.875,
+      "openings_found": 0.06,
+      "cpu_s_per_photo": 1.04,
+      "params_m": 3.7,
+      "model_mb": 391,
+      "step_peak_mb": 1005,
+      "total_peak_mb": 1395,
+      "cpu_step_s": 1.8
+    },
+    {
+      "model": "SegFormer-B1",
+      "repo": "nvidia/segformer-b1-finetuned-ade-512-512",
+      "wall_iou": 0.371,
+      "ground_iou": 0.84,
+      "openings_found": 0.061,
+      "cpu_s_per_photo": 1.33,
+      "params_m": 13.7,
+      "model_mb": 376,
+      "step_peak_mb": 1371,
+      "total_peak_mb": 1747,
+      "cpu_step_s": 3.0
+    },
+    {
+      "model": "SegFormer-B2",
+      "repo": "nvidia/segformer-b2-finetuned-ade-512-512",
+      "wall_iou": 0.378,
+      "ground_iou": 0.854,
+      "openings_found": 0.062,
+      "cpu_s_per_photo": 2.56,
+      "params_m": 27.4,
+      "model_mb": 378,
+      "step_peak_mb": 2891,
+      "total_peak_mb": 3269,
+      "cpu_step_s": 9.2
+    },
+    {
+      "model": "Mask2Former Swin-T",
+      "repo": "facebook/mask2former-swin-tiny-ade-semantic",
+      "wall_iou": 0.379,
+      "ground_iou": 0.849,
+      "openings_found": 0.057,
+      "cpu_s_per_photo": 2.13,
+      "params_m": 47.4,
+      "model_mb": 408,
+      "step_peak_mb": 4097,
+      "total_peak_mb": 4505,
+      "cpu_step_s": 13.7
+    }
+  ],
+  "rows": [
+    {
+      "model": "SegFormer-B0",
+      "house": "Brick house",
+      "surface": "Walls",
+      "iou": 0.406,
+      "openings_found": 0.131
+    },
+    {
+      "model": "SegFormer-B0",
+      "house": "Brick house",
+      "surface": "Path",
+      "iou": 0.843
+    },
+    {
+      "model": "SegFormer-B0",
+      "house": "Old rectory",
+      "surface": "Walls",
+      "iou": 0.457,
+      "openings_found": 0.011
+    },
+    {
+      "model": "SegFormer-B0",
+      "house": "New cottage",
+      "surface": "Walls",
+      "iou": 0.381,
+      "openings_found": 0.096
+    },
+    {
+      "model": "SegFormer-B0",
+      "house": "New cottage",
+      "surface": "Path",
+      "iou": 0.907
+    },
+    {
+      "model": "SegFormer-B0",
+      "house": "Prairie house",
+      "surface": "Lower walls",
+      "iou": 0.235,
+      "openings_found": 0.0
+    },
+    {
+      "model": "SegFormer-B1",
+      "house": "Brick house",
+      "surface": "Walls",
+      "iou": 0.401,
+      "openings_found": 0.126
+    },
+    {
+      "model": "SegFormer-B1",
+      "house": "Brick house",
+      "surface": "Path",
+      "iou": 0.805
+    },
+    {
+      "model": "SegFormer-B1",
+      "house": "Old rectory",
+      "surface": "Walls",
+      "iou": 0.47,
+      "openings_found": 0.003
+    },
+    {
+      "model": "SegFormer-B1",
+      "house": "New cottage",
+      "surface": "Walls",
+      "iou": 0.377,
+      "openings_found": 0.115
+    },
+    {
+      "model": "SegFormer-B1",
+      "house": "New cottage",
+      "surface": "Path",
+      "iou": 0.874
+    },
+    {
+      "model": "SegFormer-B1",
+      "house": "Prairie house",
+      "surface": "Lower walls",
+      "iou": 0.238,
+      "openings_found": 0.0
+    },
+    {
+      "model": "SegFormer-B2",
+      "house": "Brick house",
+      "surface": "Walls",
+      "iou": 0.405,
+      "openings_found": 0.12
+    },
+    {
+      "model": "SegFormer-B2",
+      "house": "Brick house",
+      "surface": "Path",
+      "iou": 0.876
+    },
+    {
+      "model": "SegFormer-B2",
+      "house": "Old rectory",
+      "surface": "Walls",
+      "iou": 0.494,
+      "openings_found": 0.004
+    },
+    {
+      "model": "SegFormer-B2",
+      "house": "New cottage",
+      "surface": "Walls",
+      "iou": 0.378,
+      "openings_found": 0.126
+    },
+    {
+      "model": "SegFormer-B2",
+      "house": "New cottage",
+      "surface": "Path",
+      "iou": 0.832
+    },
+    {
+      "model": "SegFormer-B2",
+      "house": "Prairie house",
+      "surface": "Lower walls",
+      "iou": 0.235,
+      "openings_found": 0.0
+    },
+    {
+      "model": "Mask2Former Swin-T",
+      "house": "Brick house",
+      "surface": "Walls",
+      "iou": 0.394,
+      "openings_found": 0.104
+    },
+    {
+      "model": "Mask2Former Swin-T",
+      "house": "Brick house",
+      "surface": "Path",
+      "iou": 0.871
+    },
+    {
+      "model": "Mask2Former Swin-T",
+      "house": "Old rectory",
+      "surface": "Walls",
+      "iou": 0.504,
+      "openings_found": 0.008
+    },
+    {
+      "model": "Mask2Former Swin-T",
+      "house": "New cottage",
+      "surface": "Walls",
+      "iou": 0.385,
+      "openings_found": 0.118
+    },
+    {
+      "model": "Mask2Former Swin-T",
+      "house": "New cottage",
+      "surface": "Path",
+      "iou": 0.827
+    },
+    {
+      "model": "Mask2Former Swin-T",
+      "house": "Prairie house",
+      "surface": "Lower walls",
+      "iou": 0.235,
+      "openings_found": 0.0
+    }
+  ]
+}

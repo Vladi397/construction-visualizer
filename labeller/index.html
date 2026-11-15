@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stone Visualizer · Labelling</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..800&family=IBM+Plex+Mono:wght@400;500&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Same workbench language as the proof of concept: photo stage in the middle, the work in a column beside it. */
+:root {
+  --bg: #e8eae6; --panel: #f6f7f4; --ink: #1b1e1d; --muted: #5b625f; --line: #cdd1cb;
+  --stage: #d6d9d3; --hatch: #c5c9c2; --accent: #dd5427; --accent-ink: #ffffff; --ok: #2d8653; --erase: #b8322a;
+  --font-display: "Archivo", "Arial Narrow", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Public Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --radius: 6px; color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131514; --panel: #1b1e1d; --ink: #e7e9e5; --muted: #9ba39e; --line: #313634;
+    --stage: #0e100f; --hatch: #1a1d1c; --accent: #f06f3e; --accent-ink: #1a0f0a; --ok: #4fbf7e; --erase: #ff6a5c;
+    color-scheme: dark;
+  }
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.45 var(--font-body); display: flex; flex-direction: column; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+kbd { font: 500 11.5px var(--font-mono); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--bg); }
+
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.brand { margin: 0; font: 800 22px/1 var(--font-display); font-stretch: 72%; text-transform: uppercase; letter-spacing: .01em; }
+.chip { font: 500 11.5px/1 var(--font-mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+  border: 1px solid var(--line); border-radius: 99px; padding: 6px 10px; }
+.chip[data-state="ready"] { color: var(--ok); border-color: currentColor; }
+.chip[data-state="busy"] { color: var(--accent); border-color: currentColor; }
+.chip[data-state="error"] { color: var(--erase); border-color: currentColor; }
+.progress { margin-left: auto; font: 12.5px/1.3 var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.progress b { color: var(--ink); font-weight: 500; }
+
+.bench { flex: 1; min-height: 0; display: grid; grid-template-columns: 210px minmax(0, 1fr) 300px; }
+.list { overflow: auto; border-right: 1px solid var(--line); padding: 8px; display: flex; flex-direction: column; gap: 3px; }
+.list button { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 6px; align-items: center; text-align: left;
+  padding: 6px 8px; border: 1px solid transparent; border-radius: 5px; background: transparent; font: 12px/1.2 var(--font-mono); }
+.list button:hover { background: var(--panel); }
+.list button[aria-current="true"] { border-color: var(--accent); background: var(--panel); }
+.list .n { color: var(--muted); }
+.list .st { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.list .st.done { color: var(--ok); }
+.list .st.part { color: var(--accent); }
+
+.stage { position: relative; min-width: 0; overflow: hidden; background-color: var(--stage);
+  background-image: repeating-linear-gradient(45deg, var(--hatch) 0 1px, transparent 1px 11px); }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+.stage[data-tool="click"] #view, .stage[data-tool="box"] #view { cursor: crosshair; }
+.stage[data-tool="paint"] #view, .stage[data-tool="erase"] #view, .stage[data-tool="unsure"] #view { cursor: none; }
+.stage[data-pan="true"] #view { cursor: grab; }
+.empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); padding: 24px; text-align: center; }
+
+.panel { overflow: auto; border-left: 1px solid var(--line); padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px 12px; }
+.card h2 { margin: 0 0 8px; font: 700 13.5px/1 var(--font-display); font-stretch: 80%; text-transform: uppercase; letter-spacing: .05em; }
+.classes { display: grid; gap: 4px; }
+.classes button, .tools button { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line);
+  border-radius: 5px; background: var(--bg); text-align: left; font-size: 13px; }
+.classes button[aria-pressed="true"], .tools button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.sw { width: 14px; height: 14px; border-radius: 3px; flex: none; border: 1px solid rgba(0, 0, 0, .25); }
+.classes kbd, .tools kbd { margin-left: auto; }
+.tools { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.btn { padding: 6px 10px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); font-size: 13px; font-weight: 600; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn[aria-pressed="true"] { background: var(--ok); color: #fff; border-color: var(--ok); }
+.note { margin: 0 0 8px; font-size: 12.5px; color: var(--muted); }
+.range { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+.range input { accent-color: var(--accent); }
+.range output { font: 12px var(--font-mono); min-width: 4ch; text-align: right; }
+.keys { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font-size: 12.5px; color: var(--muted); }
+.cand { font: 12.5px var(--font-mono); color: var(--muted); margin: 0 0 8px; min-height: 1.4em; }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1 class="brand">Stone Visualizer · Labelling</h1>
+  <span class="chip" id="status" data-state="busy" role="status">Model loading</span>
+  <span class="chip" id="saved" hidden>Unsaved</span>
+  <div class="progress" id="progress"></div>
+</header>
+
+<div class="bench">
+  <nav class="list" id="list" aria-label="Photos"></nav>
+
+  <main class="stage" id="stage" data-tool="click">
+    <canvas id="view" aria-label="Photo with labels. Click the surface to outline it."></canvas>
+    <div class="empty" id="empty" hidden>No photos yet. Put photos in dataset/raw/ and run dataset/intake.py.</div>
+  </main>
+
+  <aside class="panel">
+    <section class="card">
+      <h2>Class</h2>
+      <div class="classes" id="classes"></div>
+    </section>
+
+    <section class="card">
+      <h2>Tool</h2>
+      <div class="tools" id="tools">
+        <button data-tool="click" aria-pressed="true">Click<kbd>Q</kbd></button>
+        <button data-tool="box" aria-pressed="false">Box<kbd>W</kbd></button>
+        <button data-tool="paint" aria-pressed="false">Paint<kbd>E</kbd></button>
+        <button data-tool="erase" aria-pressed="false">Erase<kbd>R</kbd></button>
+        <button data-tool="unsure" aria-pressed="false">Unsure<kbd>U</kbd></button>
+      </div>
+      <div class="range" id="brushRow" hidden><label for="brush">Brush</label><input id="brush" type="range" min="2" max="120" value="24"><output id="brushOut">24</output></div>
+    </section>
+
+    <section class="card">
+      <h2>Part</h2>
+      <p class="cand" id="cand">Click the surface. Right-click what to leave out.</p>
+      <div class="row">
+        <button class="btn primary" id="accept" disabled>Accept <kbd>Enter</kbd></button>
+        <button class="btn" id="next" disabled>Other option <kbd>Tab</kbd></button>
+        <button class="btn" id="clear" disabled>Clear <kbd>Esc</kbd></button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Photo</h2>
+      <div class="row">
+        <button class="btn" id="save">Save <kbd>S</kbd></button>
+        <button class="btn" id="done" aria-pressed="false">Done <kbd>D</kbd></button>
+        <button class="btn" id="undo" disabled>Undo <kbd>Ctrl Z</kbd></button>
+      </div>
+      <div class="range"><label for="opacity">Labels</label><input id="opacity" type="range" min="0" max="100" value="50"><output id="opacityOut">50%</output></div>
+    </section>
+
+    <section class="card">
+      <h2>Keys</h2>
+      <ul class="keys">
+        <li><kbd>1</kbd>–<kbd>7</kbd></li><li>class</li>
+        <li><kbd>Right-click</kbd></li><li>leave this out</li>
+        <li><kbd>Wheel</kbd></li><li>zoom</li>
+        <li><kbd>Space</kbd> drag</li><li>move the photo</li>
+        <li><kbd>F</kbd></li><li>fit to screen</li>
+        <li><kbd>[</kbd> <kbd>]</kbd></li><li>brush size</li>
+        <li><kbd>H</kbd></li><li>hide labels</li>
+        <li><kbd>N</kbd> <kbd>P</kbd></li><li>next, previous photo (saves)</li>
+      </ul>
+    </section>
+  </aside>
+</div>
+
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const view = $('#view'), vctx = view.getContext('2d');
+const IGNORE_RGB = [0, 229, 255];        // pixels marked unsure; training skips them
+const IDLE_MS = 60000;                    // time without input stops counting towards the labelling clock
+const PACE_TARGET = 500;                  // the plan's dataset size, for the at-this-pace estimate
+
+const S = {
+  classes: [], ignore: 255, exclusion: 7, images: [], idx: -1, id: null,
+  img: null, w: 0, h: 0, labels: null, pix: null, undo: [], dirty: false,
+  cls: 1, tool: 'click', brush: 24, opacity: 0.5, hide: false,
+  points: [], pointLabels: [], box: null, dragBox: null, cands: [], cand: 0, candMask: null,
+  inflight: false, again: false, encoded: false,
+  view: { s: 1, ox: 0, oy: 0 }, pan: null, space: false, stroke: null, cursor: null,
+  parts: [], seconds: 0, done: false, lastInput: performance.now(), model: 'loading',
+};
+
+/* ---------- small helpers ---------- */
+const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const toImg = (e) => { const r = view.getBoundingClientRect(), V = S.view;
+  return [((e.clientX - r.left) * devicePixelRatio - V.ox) / V.s, ((e.clientY - r.top) * devicePixelRatio - V.oy) / V.s]; };
+const inside = ([x, y]) => x >= 0 && y >= 0 && x < S.w && y < S.h;
+const fmtTime = (s) => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+  return h ? `${h}:${String(m).padStart(2, '0')} h` : `${m}:${String(s % 60).padStart(2, '0')} min`; };
+function b64FromBytes(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+function bytesFromB64(b64) { const s = atob(b64), u8 = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u8[i] = s.charCodeAt(i); return u8; }
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.error || r.statusText); e.status = r.status; throw e; }
+  return j;
+}
+function setStatus(text, state) { const el = $('#status'); el.textContent = text; el.dataset.state = state; }
+
+/* ---------- label colours ---------- */
+let LUT = new Uint32Array(256);
+function buildLut() {
+  const pack = ([r, g, b], a) => (a << 24) | (b << 16) | (g << 8) | r;   // little-endian RGBA as one uint32
+  LUT = new Uint32Array(256);
+  for (const c of S.classes) LUT[c.id] = c.id === 0 ? 0 : pack(hexRgb(c.colour), 255);
+  LUT[S.ignore] = pack(IGNORE_RGB, 255);
+}
+const labelCanvas = document.createElement('canvas'), lctx = labelCanvas.getContext('2d');
+const candCanvas = document.createElement('canvas'), cctx = candCanvas.getContext('2d');
+// Openings are drawn as stripes, not a flat colour: they sit on windows, sky and plants alike,
+// and no single colour stays visible on all of those.
+const STRIPE = [(255 << 24) | 0xf2f2f2, (255 << 24) | 0x1b1e1d];
+const stripe = (x, y) => STRIPE[((x + y) >> 3) & 1];
+function recolour(x0 = 0, y0 = 0, x1 = S.w, y1 = S.h) {
+  x0 = Math.max(0, x0 | 0); y0 = Math.max(0, y0 | 0); x1 = Math.min(S.w, Math.ceil(x1)); y1 = Math.min(S.h, Math.ceil(y1));
+  if (x1 <= x0 || y1 <= y0) return;
+  const px = new Uint32Array(S.pix.data.buffer), L = S.labels, w = S.w, EX = S.exclusion;
+  for (let y = y0; y < y1; y++) for (let x = x0, i = y * w + x0; x < x1; x++, i++) px[i] = L[i] === EX ? stripe(x, y) : LUT[L[i]];
+  lctx.putImageData(S.pix, 0, 0, x0, y0, x1 - x0, y1 - y0);
+}
+
+/* ---------- drawing ---------- */
+let queued = false;
+function draw() { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; render(); }); } }
+function fitCanvas() {
+  const r = view.getBoundingClientRect();
+  view.width = Math.max(1, Math.round(r.width * devicePixelRatio)); view.height = Math.max(1, Math.round(r.height * devicePixelRatio));
+}
+function fit() {
+  if (!S.img) return;
+  fitCanvas();
+  const s = Math.min(view.width / S.w, view.height / S.h) * 0.96;
+  S.view = { s, ox: (view.width - S.w * s) / 2, oy: (view.height - S.h * s) / 2 };
+  draw();
+}
+function render() {
+  vctx.setTransform(1, 0, 0, 1, 0, 0); vctx.clearRect(0, 0, view.width, view.height);
+  if (!S.img) return;
+  const V = S.view;
+  vctx.setTransform(V.s, 0, 0, V.s, V.ox, V.oy);
+  vctx.imageSmoothingEnabled = V.s < 1;
+  vctx.drawImage(S.img, 0, 0);
+  if (!S.hide) { vctx.globalAlpha = S.opacity; vctx.drawImage(labelCanvas, 0, 0); }
+  if (S.candMask) { vctx.globalAlpha = 0.6; vctx.drawImage(candCanvas, 0, 0); }
+  vctx.globalAlpha = 1;
+  vctx.setTransform(1, 0, 0, 1, 0, 0);
+  const sc = ([x, y]) => [x * V.s + V.ox, y * V.s + V.oy], d = devicePixelRatio;
+  const box = S.dragBox || S.box;
+  if (box) {
+    const [ax, ay] = sc([box[0], box[1]]), [bx, by] = sc([box[2], box[3]]);
+    vctx.lineWidth = 2 * d; vctx.setLineDash([6 * d, 4 * d]); vctx.strokeStyle = '#fff';
+    vctx.strokeRect(ax, ay, bx - ax, by - ay); vctx.setLineDash([]);
+  }
+  S.points.forEach((p, i) => {
+    const [x, y] = sc(p);
+    vctx.beginPath(); vctx.arc(x, y, 6 * d, 0, Math.PI * 2);
+    vctx.fillStyle = S.pointLabels[i] ? '#2d8653' : '#b8322a'; vctx.fill();
+    vctx.lineWidth = 2 * d; vctx.strokeStyle = '#fff'; vctx.stroke();
+    vctx.beginPath(); vctx.arc(x, y, 8 * d, 0, Math.PI * 2);   // dark ring: the dot stays visible on its own outline
+    vctx.lineWidth = 1.5 * d; vctx.strokeStyle = '#1b1e1d'; vctx.stroke();
+  });
+  if (S.cursor && ['paint', 'erase', 'unsure'].includes(S.tool)) {
+    const [x, y] = sc(S.cursor);
+    vctx.beginPath(); vctx.arc(x, y, S.brush * S.view.s, 0, Math.PI * 2);
+    vctx.lineWidth = 1.5 * d; vctx.strokeStyle = '#fff'; vctx.stroke();
+    vctx.lineWidth = 1 * d; vctx.strokeStyle = '#000'; vctx.stroke();
+  }
+}
+
+/* ---------- prompting SAM ---------- */
+function clsColour(id) { const c = S.classes.find((k) => k.id === id); return c ? hexRgb(c.colour) : [255, 255, 255]; }
+function paintCand() {
+  const m = S.candMask; if (!m) return;
+  const img = cctx.createImageData(S.w, S.h), px = new Uint32Array(img.data.buffer);
+  const [r, g, b] = clsColour(S.cls), v = (255 << 24) | (b << 16) | (g << 8) | r, w = S.w;
+  if (S.cls === S.exclusion) { for (let i = 0; i < m.length; i++) if (m[i]) px[i] = stripe(i % w, (i / w) | 0); }
+  else for (let i = 0; i < m.length; i++) if (m[i]) px[i] = v;
+  cctx.putImageData(img, 0, 0);
+}
+async function decodeMask(b64) {
+  const im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode();
+  const c = document.createElement('canvas'); c.width = S.w; c.height = S.h;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
+  const d = x.getImageData(0, 0, S.w, S.h).data, m = new Uint8Array(S.w * S.h);
+  for (let i = 0; i < m.length; i++) m[i] = d[i * 4] > 127 ? 1 : 0;
+  return m;
+}
+async function predict() {
+  if (!S.points.length && !S.box) { S.cands = []; S.candMask = null; updatePart(); draw(); return; }
+  if (S.inflight) { S.again = true; return; }
+  S.inflight = true; setStatus('Thinking', 'busy');
+  const id = S.id;
+  try {
+    const r = await api('/api/predict/' + id, { points: S.points, labels: S.pointLabels, box: S.box });
+    if (id !== S.id) return;
+    S.cands = await Promise.all(r.masks.map(decodeMask));
+    S.scores = r.scores; S.cand = 0; S.candMask = S.cands[0]; paintCand();
+    setStatus(`Ready · ${r.ms} ms`, 'ready');
+  } catch (e) {
+    setStatus(e.status === 503 ? 'Model ' + S.model : 'Error: ' + e.message, e.status === 503 ? 'busy' : 'error');
+    if (e.status === 503) S.again = true;
+  } finally {
+    S.inflight = false; updatePart(); draw();
+    if (S.again && S.model === 'ready') { S.again = false; predict(); }
+  }
+}
+function clearPrompt() { S.points = []; S.pointLabels = []; S.box = null; S.dragBox = null; S.cands = []; S.candMask = null; S.again = false; updatePart(); draw(); }
+function nextCand() { if (S.cands.length < 2) return; S.cand = (S.cand + 1) % S.cands.length; S.candMask = S.cands[S.cand]; paintCand(); updatePart(); draw(); }
+function accept() {
+  const m = S.candMask; if (!m) return;
+  pushUndo();
+  const L = S.labels, c = S.cls, EX = S.exclusion; let n = 0;
+  // An opening outranks a surface: accepting a wall over a window already marked leaves the window alone.
+  for (let i = 0; i < m.length; i++) if (m[i] && (c === EX || L[i] !== EX)) { L[i] = c; n++; }
+  const cls = S.classes.find((k) => k.id === c);
+  S.parts.push({ class: cls ? cls.name : c, points: S.points, labels: S.pointLabels, box: S.box, option: S.cand, pixels: n });
+  recolour(); markDirty(); clearPrompt();
+}
+function updatePart() {
+  const has = !!S.candMask;
+  $('#accept').disabled = !has; $('#next').disabled = S.cands.length < 2;
+  $('#clear').disabled = !(S.points.length || S.box);
+  const t = $('#cand');
+  if (has) t.textContent = `Option ${S.cand + 1} of ${S.cands.length} · score ${S.scores[S.cand].toFixed(2)} · ${S.points.length} click${S.points.length === 1 ? '' : 's'}${S.box ? ' + box' : ''}`;
+  else if (S.tool === 'box') t.textContent = 'Drag a box around the surface.';
+  else if (S.tool === 'click') t.textContent = 'Click the surface. Right-click what to leave out.';
+  else t.textContent = S.tool === 'erase' ? 'Brush back to background.' : S.tool === 'unsure' ? 'Brush pixels training should ignore.' : 'Brush the selected class.';
+}
+
+/* ---------- brushes and undo ---------- */
+function pushUndo() { S.undo.push({ labels: S.labels.slice(), parts: S.parts.length }); if (S.undo.length > 15) S.undo.shift(); $('#undo').disabled = false; }
+function undo() {
+  const u = S.undo.pop(); if (!u) return;
+  S.labels = u.labels; S.parts.length = u.parts; recolour(); markDirty(); draw();
+  $('#undo').disabled = !S.undo.length;
+}
+function dab(cx, cy) {
+  const r = S.brush, v = S.tool === 'erase' ? 0 : S.tool === 'unsure' ? S.ignore : S.cls, L = S.labels, w = S.w;
+  const x0 = Math.max(0, Math.floor(cx - r)), x1 = Math.min(S.w - 1, Math.ceil(cx + r));
+  const y0 = Math.max(0, Math.floor(cy - r)), y1 = Math.min(S.h - 1, Math.ceil(cy + r));
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if ((x - cx) ** 2 + (y - cy) ** 2 <= r * r) L[y * w + x] = v;
+  return [x0, y0, x1 + 1, y1 + 1];
+}
+function strokeTo(p) {
+  const [ax, ay] = S.stroke, [bx, by] = p, steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / Math.max(1, S.brush / 3)));
+  let box = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let k = 1; k <= steps; k++) {
+    const r = dab(ax + (bx - ax) * k / steps, ay + (by - ay) * k / steps);
+    box = [Math.min(box[0], r[0]), Math.min(box[1], r[1]), Math.max(box[2], r[2]), Math.max(box[3], r[3])];
+  }
+  recolour(...box); S.stroke = p; markDirty(); draw();
+}
+
+/* ---------- pointer ---------- */
+view.addEventListener('contextmenu', (e) => e.preventDefault());
+view.addEventListener('pointerdown', (e) => {
+  if (!S.img || S.loading) return;
+  S.lastInput = performance.now();
+  view.setPointerCapture(e.pointerId);
+  if (e.button === 1 || S.space) { S.pan = [e.clientX, e.clientY, S.view.ox, S.view.oy]; return; }
+  const p = toImg(e);
+  if (S.tool === 'click') {
+    if (!inside(p)) return;
+    S.points.push(p.map(Math.round)); S.pointLabels.push(e.button === 2 || e.shiftKey ? 0 : 1);
+    draw(); predict();
+  } else if (S.tool === 'box') {
+    S.dragBox = [p[0], p[1], p[0], p[1]];
+  } else if (e.button === 0) {
+    pushUndo(); S.stroke = p; recolour(...dab(...p)); markDirty(); draw();
+  }
+});
+view.addEventListener('pointermove', (e) => {
+  S.lastInput = performance.now();
+  if (S.pan) { const [cx, cy, ox, oy] = S.pan; S.view.ox = ox + (e.clientX - cx) * devicePixelRatio; S.view.oy = oy + (e.clientY - cy) * devicePixelRatio; draw(); return; }
+  const p = toImg(e); S.cursor = p;
+  if (S.dragBox) { S.dragBox[2] = p[0]; S.dragBox[3] = p[1]; }
+  if (S.stroke) strokeTo(p); else draw();
+});
+function endPointer() {
+  if (S.pan) { S.pan = null; return; }
+  if (S.dragBox) {
+    const [ax, ay, bx, by] = S.dragBox, cl = (v, m) => Math.max(0, Math.min(m - 1, Math.round(v)));
+    S.dragBox = null;
+    if (Math.abs(bx - ax) > 4 && Math.abs(by - ay) > 4) { S.box = [cl(Math.min(ax, bx), S.w), cl(Math.min(ay, by), S.h), cl(Math.max(ax, bx), S.w), cl(Math.max(ay, by), S.h)]; predict(); }
+    draw();
+  }
+  S.stroke = null;
+}
+view.addEventListener('pointerup', endPointer);
+view.addEventListener('pointercancel', endPointer);
+view.addEventListener('pointerleave', () => { S.cursor = null; draw(); });
+view.addEventListener('wheel', (e) => {
+  if (!S.img) return; e.preventDefault();
+  const r = view.getBoundingClientRect(), mx = (e.clientX - r.left) * devicePixelRatio, my = (e.clientY - r.top) * devicePixelRatio;
+  const k = Math.exp(-e.deltaY * 0.0015), V = S.view, s = Math.min(16, Math.max(0.05, V.s * k));
+  V.ox = mx - (mx - V.ox) * s / V.s; V.oy = my - (my - V.oy) * s / V.s; V.s = s; draw();
+}, { passive: false });
+
+/* ---------- photos ---------- */
+function markDirty() { S.dirty = true; $('#saved').hidden = false; }
+async function save() {
+  if (!S.id) return;
+  const id = S.id;
+  try {
+    await api('/api/save/' + id, { data: b64FromBytes(S.labels), meta: { done: S.done, seconds: Math.round(S.seconds), parts: S.parts } });
+    if (id === S.id) { S.dirty = false; $('#saved').hidden = true; }
+    const it = S.images.find((x) => x.id === id);
+    if (it) Object.assign(it, { done: S.done, seconds: Math.round(S.seconds), parts: S.parts.length, labelled: true });
+    renderList(); renderProgress();
+  } catch (e) { setStatus('Save failed: ' + e.message, 'error'); throw e; }
+}
+async function open(idx) {
+  if (idx < 0 || idx >= S.images.length) return;
+  if (S.id && (S.dirty || S.seconds)) await save();
+  const it = S.images[idx];
+  // Until the photo and its saved label have both arrived, input would land on the wrong photo
+  // or be overwritten by the label as it loads, so the canvas ignores it.
+  S.loading = true; setStatus('Loading photo', 'busy');
+  S.idx = idx; S.id = it.id; clearPrompt(); S.undo = []; $('#undo').disabled = true;
+  const img = new Image(); img.src = '/img/' + it.id; await img.decode();
+  if (S.id !== it.id) return;
+  S.img = img; S.w = img.naturalWidth; S.h = img.naturalHeight;
+  for (const c of [labelCanvas, candCanvas]) { c.width = S.w; c.height = S.h; }
+  S.pix = lctx.createImageData(S.w, S.h);
+  S.labels = new Uint8Array(S.w * S.h); S.parts = []; S.seconds = 0; S.done = false;
+  try {
+    const lab = await api('/api/label/' + it.id);
+    if (lab.data) {
+      S.labels = bytesFromB64(lab.data);
+      const m = lab.meta || {}; S.parts = m.parts || []; S.seconds = m.seconds || 0; S.done = !!m.done;
+    }
+  } catch (e) { setStatus('Could not load label: ' + e.message, 'error'); }
+  S.dirty = false; $('#saved').hidden = true; $('#done').setAttribute('aria-pressed', String(S.done));
+  recolour(); fit(); renderList(); renderProgress();
+  view.setAttribute('aria-label', `Photo ${idx + 1} of ${S.images.length}, ${it.id}. Click the surface to outline it.`);
+  S.encoded = false; S.loading = false;
+  if (S.model === 'ready') encode(); else setStatus('Model loading', 'busy');
+}
+async function encode() {
+  const id = S.id; if (!id) return;
+  setStatus('Reading photo', 'busy');
+  try { const r = await api('/api/encode/' + id, {}); if (id === S.id) { S.encoded = true; setStatus(r.ms < 100 ? 'Ready' : `Ready · photo read in ${(r.ms / 1000).toFixed(1)} s`, 'ready'); } }
+  catch (e) { setStatus('Error: ' + e.message, 'error'); }
+}
+function toggleDone() { S.done = !S.done; $('#done').setAttribute('aria-pressed', String(S.done)); markDirty(); save(); }
+
+/* ---------- side list and progress ---------- */
+function renderList() {
+  const list = $('#list'); list.textContent = '';
+  S.images.forEach((it, i) => {
+    const b = document.createElement('button');
+    b.setAttribute('aria-current', String(i === S.idx));
+    const st = it.done ? ['done', 'Done'] : it.parts ? ['part', `${it.parts} part${it.parts === 1 ? '' : 's'}`] : ['', 'To do'];
+    b.innerHTML = `<span class="n">${i + 1}</span><span>${it.id.replace(/^img_/, '')}</span><span class="st ${st[0]}">${st[1]}</span>`;
+    b.addEventListener('click', () => open(i));
+    list.appendChild(b);
+  });
+  const cur = list.children[S.idx]; if (cur) cur.scrollIntoView({ block: 'nearest' });
+}
+function renderProgress() {
+  const done = S.images.filter((x) => x.done), total = S.images.length;
+  const secs = S.images.reduce((a, x) => a + (x.id === S.id ? S.seconds : x.seconds || 0), 0);
+  const doneSecs = done.reduce((a, x) => a + (x.id === S.id ? S.seconds : x.seconds || 0), 0);
+  let pace = '';
+  if (done.length) pace = ` · <b>${(doneSecs / done.length / 3600 * PACE_TARGET).toFixed(1)} h</b> for ${PACE_TARGET} at this pace`;
+  $('#progress').innerHTML = `<b>${done.length}</b> of ${total} done · <b>${fmtTime(secs)}</b> spent${pace}`;
+}
+// The clock only runs while the page is visible and someone touched it in the last minute.
+setInterval(() => {
+  if (S.id && !document.hidden && performance.now() - S.lastInput < IDLE_MS) { S.seconds += 1; renderProgress(); }
+}, 1000);
+addEventListener('keydown', () => { S.lastInput = performance.now(); }, true);
+
+/* ---------- controls ---------- */
+function setTool(t) {
+  S.tool = t; $('#stage').dataset.tool = t;
+  for (const b of document.querySelectorAll('#tools button')) b.setAttribute('aria-pressed', String(b.dataset.tool === t));
+  $('#brushRow').hidden = !['paint', 'erase', 'unsure'].includes(t);
+  updatePart(); draw();
+}
+function setClass(id) {
+  S.cls = id;
+  for (const b of document.querySelectorAll('#classes button')) b.setAttribute('aria-pressed', String(+b.dataset.id === id));
+  if (S.candMask) { paintCand(); draw(); }
+}
+function setBrush(v) { S.brush = Math.max(2, Math.min(120, v)); $('#brush').value = S.brush; $('#brushOut').textContent = S.brush; draw(); }
+for (const b of document.querySelectorAll('#tools button')) b.addEventListener('click', () => setTool(b.dataset.tool));
+$('#brush').addEventListener('input', (e) => setBrush(+e.target.value));
+$('#opacity').addEventListener('input', (e) => { S.opacity = e.target.value / 100; $('#opacityOut').textContent = e.target.value + '%'; draw(); });
+$('#accept').addEventListener('click', accept);
+$('#next').addEventListener('click', nextCand);
+$('#clear').addEventListener('click', clearPrompt);
+$('#save').addEventListener('click', () => save());
+$('#done').addEventListener('click', toggleDone);
+$('#undo').addEventListener('click', undo);
+addEventListener('resize', fit);
+addEventListener('beforeunload', (e) => { if (S.dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+addEventListener('keydown', (e) => {
+  if (e.target.matches('input')) return;
+  const k = e.key.toLowerCase();
+  if (k === ' ') { S.space = true; $('#stage').dataset.pan = 'true'; e.preventDefault(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); undo(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^[1-9]$/.test(k) && S.classes.some((c) => c.id === +k)) { setClass(+k); return; }
+  const tools = { q: 'click', w: 'box', e: 'paint', r: 'erase', u: 'unsure' };
+  if (tools[k]) { setTool(tools[k]); return; }
+  if (k === 'tab') { e.preventDefault(); nextCand(); }
+  else if (k === 'enter') { e.preventDefault(); accept(); }
+  else if (k === 'escape') clearPrompt();
+  else if (k === 's') save();
+  else if (k === 'd') toggleDone();
+  else if (k === 'h') { S.hide = !S.hide; draw(); }
+  else if (k === 'f') fit();
+  else if (k === '[') setBrush(S.brush - 4);
+  else if (k === ']') setBrush(S.brush + 4);
+  else if (k === 'n' || k === 'arrowright') open(S.idx + 1);
+  else if (k === 'p' || k === 'arrowleft') open(S.idx - 1);
+});
+addEventListener('keyup', (e) => { if (e.key === ' ') { S.space = false; $('#stage').dataset.pan = 'false'; } });
+
+/* ---------- start ---------- */
+async function pollModel() {
+  try {
+    const s = await api('/api/status');
+    S.model = s.model;
+    if (s.model === 'ready') {
+      setStatus(`Model ready · ${s.device}`, 'ready');
+      if (S.id && !S.encoded) await encode();
+      if (S.again) { S.again = false; predict(); }
+      return;
+    }
+    if (s.model === 'error') { setStatus('Model failed: ' + s.error, 'error'); return; }
+    setStatus('Model loading', 'busy');
+  } catch (e) { setStatus('Server unreachable', 'error'); }
+  setTimeout(pollModel, 1500);
+}
+(async function start() {
+  const cls = await api('/api/classes');
+  S.classes = cls.classes; S.ignore = cls.ignore_index;
+  S.exclusion = (cls.classes.find((c) => c.name === 'exclusion') || { id: 7 }).id;
+  buildLut();
+  const box = $('#classes');
+  for (const c of S.classes.filter((k) => k.id > 0)) {
+    const b = document.createElement('button');
+    b.dataset.id = c.id; b.setAttribute('aria-pressed', String(c.id === S.cls));
+    const sw = c.id === S.exclusion ? 'repeating-linear-gradient(45deg,#f2f2f2 0 3px,#1b1e1d 3px 6px)' : c.colour;
+    b.innerHTML = `<span class="sw" style="background:${sw}"></span>${c.label}<kbd>${c.id}</kbd>`;
+    b.addEventListener('click', () => setClass(c.id));
+    box.appendChild(b);
+  }
+  S.images = await api('/api/images');
+  renderList(); renderProgress(); pollModel();
+  if (!S.images.length) { $('#empty').hidden = false; return; }
+  const first = S.images.findIndex((x) => !x.done);
+  await open(first < 0 ? 0 : first);
+})();
+</script>
+</body>
+</html>

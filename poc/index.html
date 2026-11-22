@@ -155,6 +155,8 @@ a.tag:hover { border-color: var(--accent); }
   border: 1px solid currentColor; }
 .chip.ok { color: var(--ok); }
 .chip.todo { color: var(--muted); }
+.find { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.find .note { margin: 0; }
 
 .dlg { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--ink); padding: 14px;
   width: min(1100px, calc(100vw - 32px)); max-height: calc(100vh - 32px); }
@@ -216,6 +218,8 @@ a.tag:hover { border-color: var(--accent); }
       <h2><span class="n">1</span>Photo</h2>
       <div class="gallery" id="gallery"></div>
       <input type="file" id="file" accept="image/*" hidden>
+      <div class="row find"><button class="btn primary" type="button" id="findWall">Find the wall</button>
+        <span class="note">The trained model marks the wall, windows left out.</span></div>
     </section>
 
     <section class="step">
@@ -259,7 +263,7 @@ a.tag:hover { border-color: var(--accent); }
 </div>
 
 <ol class="pipeline" aria-label="How the preview is made">
-  <li class="manual"><h3>Surface <span class="chip todo">Manual</span></h3><p>Four corners plus an add and remove brush. The trained segmentation model replaces this step at M4.</p></li>
+  <li><h3>Surface <span class="chip ok">Automatic</span></h3><p>Find the wall runs the fine-tuned segmentation model. The add and remove brushes fix what it misses; without the app server, four corners mark it by hand.</p></li>
   <li><h3>Plane <span class="chip ok">Working</span></h3><p>A homography from the four corners. The missing side and the area in m² come from perspective.</p></li>
   <li><h3>Material <span class="chip ok">Working</span></h3><p>Seeded sampling from a sheet cut out of a finished job. Scale is locked to centimetres, only the offset changes.</p></li>
   <li><h3>Light <span class="chip ok">Working</span></h3><p>A median-filtered light map of the original surface is multiplied over the new material, so shadows stay put.</p></li>
@@ -385,7 +389,7 @@ const view = $('#view'), ui = $('#ui'), stageBox = $('#stageBox');
 const vctx = view.getContext('2d'), uctx = ui.getContext('2d');
 const mk = (opts) => { const c = document.createElement('canvas'); return [c, c.getContext('2d', opts)]; };
 const [res, rctx] = mk(), [orig, octx] = mk({ willReadFrequently: true }), [maskC, mctx] = mk({ willReadFrequently: true });
-const [addC, actx] = mk(), [eraC, ectx] = mk(), [tint, tctx] = mk();
+const [addC, actx] = mk(), [eraC, ectx] = mk(), [tint, tctx] = mk(), [autoC, autoctx] = mk({ willReadFrequently: true });
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 function loadImage(src) {
@@ -397,7 +401,7 @@ async function setPhoto(p) {
   const img = await loadImage(p.src);
   const sc = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
   const w = Math.round(img.naturalWidth * sc), h = Math.round(img.naturalHeight * sc);
-  for (const c of [res, orig, maskC, addC, eraC, tint]) { c.width = w; c.height = h; }
+  for (const c of [res, orig, maskC, addC, eraC, tint, autoC]) { c.width = w; c.height = h; }
   octx.drawImage(img, 0, 0, w, h);
   const imgData = octx.getImageData(0, 0, w, h), d = imgData.data;
   // Low resolution linear luminance, used for the light map.
@@ -414,7 +418,7 @@ async function setPhoto(p) {
   for (let i = 0; i < lum.length; i++) lum[i] /= cnt[i];
   S.photo = { id: p.id, name: p.name, w, h, sc, imgData, lum, cnt, lw, lh };
   S.out = new ImageData(w, h);
-  S.maskA = null; S.shade = null; S.shadeDirty = true; S.quad = null; S.dims = null;
+  S.maskA = null; S.shade = null; S.shadeDirty = true; S.quad = null; S.dims = null; S.autoMask = false;
   setMargin();
   renderGallery();
 }
@@ -454,8 +458,12 @@ function buildMask() {
   const { w, h } = S.photo;
   mctx.globalCompositeOperation = 'source-over';
   mctx.clearRect(0, 0, w, h);
-  mctx.fillStyle = '#fff';
-  mctx.beginPath(); S.quad.forEach(([x, y], i) => (i ? mctx.lineTo(x, y) : mctx.moveTo(x, y))); mctx.closePath(); mctx.fill();
+  // A wall found by the model replaces the corner rectangle as the area; the corners then only set the plane.
+  if (S.autoMask) mctx.drawImage(autoC, 0, 0);
+  else {
+    mctx.fillStyle = '#fff';
+    mctx.beginPath(); S.quad.forEach(([x, y], i) => (i ? mctx.lineTo(x, y) : mctx.moveTo(x, y))); mctx.closePath(); mctx.fill();
+  }
   mctx.drawImage(addC, 0, 0);
   mctx.globalCompositeOperation = 'destination-out';
   mctx.drawImage(eraC, 0, 0);
@@ -981,6 +989,32 @@ $('#copySpec').addEventListener('click', () => {
     getSelection().selectAllChildren(pre);
   };
   try { navigator.clipboard.writeText(text).then(() => toast('Preview spec copied'), showSpec); } catch { showSpec(); }
+});
+
+$('#findWall').addEventListener('click', async () => {
+  const btn = $('#findWall'), label = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Looking for the wall...';
+  try {
+    const jpeg = await new Promise((r) => orig.toBlob(r, 'image/jpeg', 0.92));
+    const r = await fetch('api/segment', { method: 'POST', body: jpeg });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
+    const img = await loadImage(URL.createObjectURL(await r.blob()));
+    const { w, h } = S.photo;
+    autoctx.clearRect(0, 0, w, h); autoctx.drawImage(img, 0, 0, w, h);
+    const d = autoctx.getImageData(0, 0, w, h).data;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0, i = 3; y < h; y++) for (let x = 0; x < w; x++, i += 4) if (d[i] > 127) {
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    if (x1 < 0) { toast('No wall found in this photo. Mark it with the corners instead.'); return; }
+    // Start from a front-on plane around the wall; drag the corners if the photo is taken at an angle.
+    S.autoMask = true; S.quad = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    S.auto = true; S.known = 'w'; S.wM = 8; S.tool = 'corners'; S.mode = 'edit';
+    markSceneDirty(); setMargin(); syncControls(); render();
+    toast('Wall found. Enter its real width in step 2.');
+  } catch (e) {
+    toast(location.protocol === 'file:' ? 'Finding the wall needs the app server: run poc/serve.py.' : 'Could not find the wall: ' + e.message);
+  } finally { btn.disabled = false; btn.textContent = label; }
 });
 
 let toastTimer;

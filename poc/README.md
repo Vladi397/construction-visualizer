@@ -14,6 +14,22 @@ python tools/build_assets.py source
 
 This needs `opencv-python` and `numpy`.
 
+## Find the wall automatically (M4)
+
+```
+.venv\Scripts\python poc/serve.py        # then open http://localhost:8000
+```
+
+`serve.py` serves this folder as it is and adds the trained model behind the
+editor's **Find the wall** button: it marks the wall with the windows and doors
+left out, and sets the corners front-on around it. Enter the wall's real width
+in step 2, drag the corners if the photo is taken at an angle, and fix any
+mistakes with the add and remove brushes. Opened straight from disk, without the
+server, the editor still works the manual way.
+
+It uses `runs/cmp-b1/best`, the model trained by `training/train.py`; pass
+`--run` for another checkpoint.
+
 ## Two pages
 
 - `showcase.html` is the **customer view**. Pick a house, pick a stone, and the stone appears with a before/after slider. There are no editing tools. The four houses (photos in `source/showcase/`) are marked in advance in `tools/build_showcase.py`, which writes `showcase.js`. Each surface (walls, path) can be made of several flat parts, for example the gable, porch and side wall of the cottage. Windows and doors are cut out by outline, and plants, ivy and flowers stay in front of the stone through colour rules. A house only offers stones that suit its surface, and the stone you picked carries over when you switch houses. To add a house, add an entry to `HOUSES` in that script and run `python tools/build_showcase.py --preview <folder>` to check the masks.

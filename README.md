@@ -35,7 +35,7 @@ product regardless of how training goes.
 | M1 | Research complete, stack fixed | Segmentation closed: SAM 2 labels, SegFormer-B1 is fine-tuned ([labeller](research/phase1-segmentation/README.md), [model](research/phase1-model-choice/README.md)). Shading and reference sheets recorded. Plane estimation open. |
 | M2 | Dataset labelled (~500 images) | Tooling ready: photo intake and labelling tool. No photos yet |
 | **M3** | **Thin end-to-end slice** | **Done** |
-| M4 | Model integrated | Not started |
+| M4 | Model integrated | First version: **Find the wall** in the editor (`poc/serve.py`), SegFormer-B1 trained on 606 CMP facades. Roofs still need real labels |
 | M5 | Rendering quality complete | Partial — scale anchoring still uses a typed measurement |
 | M6 | Application and site deployed | Partial — company site exists, visualizer not ported |
 | M7 | Validated and documented | Not started |
@@ -72,7 +72,9 @@ The next tasks on the critical path, in order:
    before/after pairs of finished jobs for validation, and run them through
    `dataset/intake.py`.
 3. Label them with the labelling tool, one part at a time, openings as class 7.
-4. Install the CUDA build of PyTorch and make the first real training run.
+4. Label 50 to 100 real house photos with their roofs, so the model learns
+   where a wall ends: the openly licensed photos in `dataset/demo/` are a start.
+   Then retrain; on the GPU a run takes about 17 minutes.
 5. Close the last open part of M1: monocular surface normals versus vanishing
    lines. Least urgent, because the proof of concept already works manually.
 

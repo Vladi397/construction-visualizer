@@ -37,6 +37,29 @@ def segment(model, rgb, long_side=1024, device="cpu"):
     return logits.argmax(1)[0].cpu().numpy().astype(np.uint8)
 
 
+# The fine-tuned model learned walls from tightly cropped facades, so it has seen little sky, garden
+# or street, and sometimes calls them wall. The model it started from (ADE20K, 150 everyday classes)
+# knows those well, so it gets a veto: a pixel it calls one of these cannot be wall.
+CONTEXT = "nvidia/segformer-b0-finetuned-ade-512-512"
+NOT_WALL = {"sky", "tree", "grass", "plant", "flower", "palm", "field", "earth", "mountain", "water",
+            "road", "sidewalk", "path", "floor", "dirt track", "fence", "car", "bus", "truck", "van",
+            "bicycle", "person"}
+
+
+def load_context(device="cpu"):
+    from transformers import SegformerForSemanticSegmentation
+    model = SegformerForSemanticSegmentation.from_pretrained(CONTEXT).to(device).eval()
+    veto = [i for i, n in model.config.id2label.items() if n.split(",")[0].strip() in NOT_WALL]
+    return model, veto
+
+
+def veto(label, context_label, veto_ids, wall_ids, background=0):
+    """Wall pixels the context model is sure are sky, plants, ground or vehicles become background."""
+    out = label.copy()
+    out[np.isin(label, wall_ids) & np.isin(context_label, veto_ids)] = background
+    return out
+
+
 def overlay(rgb, label, classes):
     a = np.asarray(rgb, np.float32).copy()
     for c in classes:

@@ -41,6 +41,15 @@ class Split(unittest.TestCase):
             self.assertEqual(len(tr) + len(va), n)
 
 
+class Veto(unittest.TestCase):
+    def test_only_wall_pixels_the_context_rejects_change(self):
+        label = np.array([[1, 1, 7, 0], [2, 1, 1, 3]], np.uint8)     # facade, plinth, opening, path
+        context = np.array([[2, 9, 2, 2], [2, 2, 5, 2]], np.uint8)   # 2 = sky in this toy context
+        out = predict.veto(label, context, veto_ids=[2], wall_ids=[1, 2])
+        np.testing.assert_array_equal(out, [[0, 1, 7, 0], [0, 0, 1, 3]])
+        np.testing.assert_array_equal(label, [[1, 1, 7, 0], [2, 1, 1, 3]])  # input left alone
+
+
 class Pipeline(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

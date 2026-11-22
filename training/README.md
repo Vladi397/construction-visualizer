@@ -73,6 +73,34 @@ on the held-out cottage, where the pre-trained model on its own scored about
 shows the pipeline learns the right thing, roof left out and windows cut out;
 it says nothing yet about the quality of a real run.
 
+## The first real run: CMP Facade on the GPU
+
+```sh
+.venv\Scripts\python training/train.py --name cmp-b1 --iters 6000 --eval-every 1000 --workers 4 --test runs/fixture
+```
+
+606 CMP facades (`dataset/import_cmp.py`), 520 to train on and 86 held out,
+SegFormer-B1 on the RTX 3050 in mixed precision: 17 minutes, 1.1 GB of GPU
+memory, 0.16 s a step.
+
+| Scored on | Facade | Openings | Background |
+|---|---|---|---|
+| 86 held-out CMP facades | 0.58 | 0.72 | 0.65 |
+| The four showcase houses (`--test runs/fixture`) | 0.29 | 0.52 | 0.62 |
+| The same four, with the context veto | **0.48** | 0.52 | **0.79** |
+
+It learned the task: openings went from 6% found by the pre-trained model to
+0.52 IoU on real houses. But CMP photos are cropped tight to a straightened
+facade, so the model has seen little sky, garden or street and sometimes calls
+them wall. `predict.veto` fixes most of that without retraining: the ADE20K
+model it started from is sure about sky, plants, ground and vehicles, and those
+pixels cannot be wall.
+
+What neither model knows is **roofs**. ADE20K counts a roof as part of the
+building and CMP crops above them, so on a house photographed with its roof the
+stone can run onto it. The fix is real labels: houses with their roofs, marked
+in the labelling tool. Paths score 0 for the same reason, since CMP has none.
+
 ## Tests
 
 ```sh

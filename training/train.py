@@ -104,6 +104,8 @@ def main(argv=None):
     p.add_argument("--eval-every", type=int, default=500)
     p.add_argument("--val-fraction", type=float, default=0.15)
     p.add_argument("--include-unfinished", action="store_true", help="also train on photos not marked done")
+    p.add_argument("--test", help="a second labelled folder to score the best checkpoint on at the end, "
+                                  "e.g. runs/fixture: photos from another source than the training set")
     p.add_argument("--device", default="auto")
     p.add_argument("--workers", type=int, default=0)
     p.add_argument("--seed", type=int, default=0)
@@ -181,6 +183,17 @@ def main(argv=None):
     log.close()
     save(model, classes_path, os.path.join(out, "last"))
     print("done in %.0f s. best mean IoU %.3f -> %s" % (time.time() - t0, best, os.path.join(out, "best")))
+
+    if a.test:
+        from transformers import SegformerForSemanticSegmentation
+        chosen = SegformerForSemanticSegmentation.from_pretrained(os.path.join(out, "best")).to(device)
+        test = data.labelled(a.test)
+        per, miou = evaluate(chosen, torch.utils.data.DataLoader(data.Val(test, a.long_side), batch_size=1),
+                             classes, ignore, device, amp)
+        with open(os.path.join(out, "test.json"), "w", encoding="utf-8") as f:
+            json.dump({"folder": a.test, "photos": [k for k, _, _ in test], "mean_iou": miou, "per_class": per}, f, indent=1)
+        print("test on %d photos from %s: mean IoU %.3f  |  %s" % (len(test), a.test, miou, "  ".join(
+            "%s %.2f" % (k, v) for k, v in per.items() if v is not None)))
     return out
 
 

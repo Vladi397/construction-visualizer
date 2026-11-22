@@ -101,6 +101,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .house span { font-size: 12px; line-height: 1.25; color: var(--muted); }
 .house[aria-pressed="true"] img { border-color: var(--accent); }
 .house[aria-pressed="true"] span { color: var(--ink); font-weight: 600; }
+.house .ph { aspect-ratio: 4 / 5; display: grid; place-items: center; border: 1.5px dashed var(--muted); border-radius: 4px;
+  font: 300 34px/1 var(--font-display); color: var(--muted); }
+.house:hover .ph, .house:focus-visible .ph { border-color: var(--accent); color: var(--accent); }
+.width { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; }
+.width input { width: 5.5em; padding: 5px 7px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); font: inherit; }
 
 .seg { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; margin-bottom: 10px; background: var(--bg); }
 .seg button { flex: 1; border: 0; background: transparent; padding: 6px 10px; font-weight: 600; font-size: 13px; color: var(--muted); }
@@ -136,7 +141,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 <header class="top">
   <h1 class="brand">Stone Visualizer</h1>
-  <p>Pick a house, pick a stone, and see it in place before anything is ordered.</p>
+  <p>Pick a house or add a photo of your own, pick a stone, and see it in place before anything is ordered.</p>
 </header>
 
 <div class="room">
@@ -164,6 +169,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
     <section class="step">
       <h2><span class="n">1</span>Choose a house</h2>
       <div class="houses" id="houses"></div>
+      <input type="file" id="file" accept="image/*" hidden>
+      <div id="widthRow" hidden>
+        <label class="width" for="wallW">Width of the wall <input id="wallW" type="number" min="1" max="60" step="0.1" value="8"> m</label>
+        <p class="note">The stones are drawn to their real size, so measure the wall once. The wall was found automatically.</p>
+      </div>
     </section>
     <section class="step">
       <h2><span class="n">2</span>Choose a stone</h2>
@@ -513,6 +523,11 @@ new ResizeObserver(fitStage).observe(stage);
 /* ---------- Panel ---------- */
 function renderHouses() {
   const box = $('#houses'); box.textContent = '';
+  const add = document.createElement('button');
+  add.type = 'button'; add.className = 'house';
+  add.innerHTML = '<span class="ph" aria-hidden="true">+</span><span>Add your house</span>';
+  add.addEventListener('click', () => $('#file').click());
+  box.append(add);
   for (const h of HOUSES) {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'house'; b.setAttribute('aria-pressed', String(S.house === h));
@@ -554,7 +569,52 @@ function renderCaption() {
   $('#capArea').textContent = area > 0 ? `about ${area.toFixed(1)} m²` : '';
   $('#save').hidden = !parts.length;
 }
-function renderPanel() { renderSurfaceTabs(); renderStones(); renderCaption(); }
+function renderPanel() { renderSurfaceTabs(); renderStones(); renderCaption(); $('#widthRow').hidden = !S.house.upload; }
+
+/* ---------- Your house ----------
+   The trained model behind poc/serve.py finds the wall, windows and doors already left out. The corners start
+   front-on around it, and the width the visitor types sets the scale, exactly like a pre-marked house. */
+const MAX_SIDE = 1600;
+const dimsFor = (quad, w, h, width) => ({ w: width, h: width / rectAspect(quad, w, h) });
+async function addYourHouse(file) {
+  const label = $('#busy').textContent;
+  $('#busy').textContent = 'Finding the wall'; busy(true); await nextFrame();
+  try {
+    const img = await loadImage(URL.createObjectURL(file));
+    const k = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+    const [c, x] = mk(); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    x.drawImage(img, 0, 0, c.width, c.height);
+    const r = await fetch('api/segment', { method: 'POST', body: await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.92)) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || r.statusText);
+    const mask = URL.createObjectURL(await r.blob());
+    const [mc, mx] = mk({ willReadFrequently: true }); mc.width = c.width; mc.height = c.height;
+    mx.drawImage(await loadImage(mask), 0, 0);
+    const d = mx.getImageData(0, 0, c.width, c.height).data;
+    let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+    for (let y = 0, i = 3; y < c.height; y++) for (let xx = 0; xx < c.width; xx++, i += 4) if (d[i] > 127) {
+      if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    if (x1 < 0) { $('#capText').textContent = 'No wall found in that photo. A photo taken straight at the house works best.'; return; }
+    const quad = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+    const n = HOUSES.filter((o) => o.upload).length + 1;
+    const h = { id: 'upload-' + Date.now(), title: n > 1 ? 'Your house ' + n : 'Your house', src: c.toDataURL('image/jpeg', 0.92), upload: true,
+      surfaces: [{ name: 'Walls', kind: 'wall', seed: 5, parts: [{ quad, dims: dimsFor(quad, c.width, c.height, +$('#wallW').value || 8), mask }] }] };
+    HOUSES.unshift(h);
+    $('#busy').textContent = label;
+    await selectHouse(h);
+  } catch (err) {
+    $('#capText').textContent = location.protocol === 'file:' ? 'Your house needs the app server: run poc/serve.py and open http://localhost:8000.'
+      : 'Could not find the wall: ' + err.message;
+  } finally { $('#busy').textContent = label; busy(false); }
+}
+$('#file').addEventListener('change', (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) addYourHouse(f); });
+$('#wallW').addEventListener('change', async () => {
+  const v = parseFloat($('#wallW').value);
+  if (!(v > 0) || !S.house.upload) return;
+  const part = S.surfaces[0].parts[0];
+  part.dims = dimsFor(part.quad, S.P.w, S.P.h, v);
+  busy(true); await nextFrame(); await render(); busy(false);
+});
 
 /* ---------- Save ---------- */
 const dlg = $('#dlg');

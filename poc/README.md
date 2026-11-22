@@ -27,6 +27,11 @@ in step 2, drag the corners if the photo is taken at an angle, and fix any
 mistakes with the add and remove brushes. Opened straight from disk, without the
 server, the editor still works the manual way.
 
+The customer page has it too: **Add your house** in `showcase.html` takes a
+photo, finds the wall, and from then on it works like a pre-marked house: tap a
+stone, drag the before/after slider. The only question it asks is the wall's
+width, because the stones are drawn to their real size.
+
 It uses `runs/cmp-b1/best`, the model trained by `training/train.py`; pass
 `--run` for another checkpoint.
 

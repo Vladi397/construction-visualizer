@@ -92,7 +92,8 @@ def save(model, classes_path, path):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description="Fine-tune SegFormer on the labelled photos")
-    p.add_argument("--data", default=os.path.join(ROOT, "dataset"))
+    p.add_argument("--data", nargs="+", default=[os.path.join(ROOT, "dataset")],
+                   help="one or more labelled folders, trained on together; the first one's classes.json is used")
     p.add_argument("--name", default=time.strftime("%Y%m%d-%H%M"))
     p.add_argument("--runs", default=os.path.join(ROOT, "runs"))
     p.add_argument("--model", default=DEFAULT_MODEL)
@@ -116,10 +117,10 @@ def main(argv=None):
                           ("cpu" if a.device == "auto" else a.device))
     amp = device.type == "cuda"
 
-    classes, ignore = data.load_classes(a.data)
-    pairs = data.labelled(a.data, a.include_unfinished)
+    classes, ignore = data.load_classes(a.data[0])
+    pairs = [p for d in a.data for p in data.labelled(d, a.include_unfinished)]
     if len(pairs) < 2:
-        sys.exit("need at least 2 photos marked done in %s/labels, found %d" % (a.data, len(pairs)))
+        sys.exit("need at least 2 photos marked done in %s, found %d" % (" + ".join(a.data), len(pairs)))
     train, val = data.split(pairs, a.val_fraction)
     out = os.path.join(a.runs, a.name)
     os.makedirs(out, exist_ok=True)
@@ -137,7 +138,7 @@ def main(argv=None):
                                          batch_size=a.batch, shuffle=True, drop_last=len(train) >= a.batch,
                                          num_workers=a.workers)
     val_loader = torch.utils.data.DataLoader(data.Val(val, a.long_side), batch_size=1)
-    classes_path = os.path.join(a.data, "classes.json")
+    classes_path = os.path.join(a.data[0], "classes.json")
     with open(os.path.join(out, "config.json"), "w", encoding="utf-8") as f:
         json.dump(dict(vars(a), train=[k for k, _, _ in train], val=[k for k, _, _ in val]), f, indent=1)
 

@@ -23,6 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import data  # noqa: E402
 import make_fixture  # noqa: E402
 import predict  # noqa: E402
+import pseudo_label  # noqa: E402
 import train  # noqa: E402
 
 
@@ -48,6 +49,16 @@ class Veto(unittest.TestCase):
         out = predict.veto(label, context, veto_ids=[2], wall_ids=[1, 2])
         np.testing.assert_array_equal(out, [[0, 1, 7, 0], [0, 0, 1, 3]])
         np.testing.assert_array_equal(label, [[1, 1, 7, 0], [2, 1, 1, 3]])  # input left alone
+
+
+class PseudoLabel(unittest.TestCase):
+    def test_roof_and_veto_become_background_and_unsure_is_ignored(self):
+        label = np.array([[1, 1, 1, 7]], np.uint8)          # facade x3, opening
+        scene = np.array([[2, 9, 9, 9]], np.uint8)          # 2 = sky in this toy context
+        roof = np.array([[False, True, False, True]])
+        sure = np.array([[True, True, False, True]])
+        out = pseudo_label.combine(label, sure, scene, roof, veto_ids=[2], wall_ids=[1, 2])
+        np.testing.assert_array_equal(out, [[0, 0, 255, 7]])  # an opening on a roof stays an opening
 
 
 class Pipeline(unittest.TestCase):

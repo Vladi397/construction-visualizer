@@ -101,6 +101,45 @@ building and CMP crops above them, so on a house photographed with its roof the
 stone can run onto it. The fix is real labels: houses with their roofs, marked
 in the labelling tool. Paths score 0 for the same reason, since CMP has none.
 
+## The second run: 1000 web photos, labelled automatically
+
+```sh
+py -3 dataset/fetch_photos.py 1000 dataset/web/images web
+.venv\Scripts\python training/pseudo_label.py dataset/web
+.venv\Scripts\python training/train.py --data dataset dataset/web --name web2-b1 --iters 8000 --eval-every 1000 --workers 4 --test runs/fixture
+```
+
+1000 openly licensed house photos from Flickr (via Openverse; CC BY, BY-SA, CC0
+and public domain only, credits in `dataset/web/images/credits.json`). Nobody
+marked them; `pseudo_label.py` lets three models do it together: `cmp-b1` for
+facade and openings, its context veto for sky, plants and ground, and CLIPSeg
+asked for "roof", so roofs are not wall. Pixels `cmp-b1` is unsure about are
+ignored, and a photo is kept only when it shows a house from outside: 419 of
+the 1000. Trained together with the 606 CMP facades: 20 minutes on the GPU.
+
+Scored on the four hand-marked showcase houses, never trained on:
+
+| | Facade | Openings | Background | Extra models at run time |
+|---|---|---|---|---|
+| `cmp-b1` | 0.29 | 0.52 | 0.62 | none |
+| `cmp-b1` + context veto (the app until now) | 0.48 | 0.52 | 0.79 | 1 |
+| `cmp-b1` + context veto + roof mask | 0.58 | 0.52 | 0.85 | 2 |
+| `web-b1`: 228 web houses | 0.59 | 0.51 | 0.84 | none |
+| **`web2-b1`: 419 web houses** | **0.61** | **0.53** | **0.85** | none |
+
+The new model learned what its three teachers know, roofs included, so the veto
+no longer changes its answer. Side by side on the 150 test photos in
+`dataset/demo` (never trained on), roofs, porches and garden walls stay
+unpainted where `cmp-b1` covered them; metal roofs and fences in front of a
+house still sometimes get stone. Four hand-marked houses are a small test: the
+step from 0.48 to 0.61 is a clear signal, not a precise number, and
+hand-marking 20-30 of the test photos would make it one.
+
+`poc/serve.py` uses `web-b1`, not `web2-b1`. The two are level on the four
+houses, but `web2-b1` leaves out a pale, peeling strip of plaster on the demo
+house (`demo-house.jpg`: 36% of that strip found against 93%), and a gap in
+the wall is the mistake a client sees first.
+
 ## Tests
 
 ```sh
@@ -113,8 +152,6 @@ overlaps, and the checkpoint segments a photo into valid class ids.
 
 ## Training on the GPU
 
-The PyTorch in `.venv` is the CPU build, so everything above runs on the CPU:
-enough to check the pipeline, too slow for a real run. A real run needs the
-CUDA build of PyTorch (see https://pytorch.org/get-started/locally/). After
-that, nothing changes: `train.py` picks the GPU up by itself and trains in
-mixed precision.
+`train.py` uses the GPU when the CUDA build of PyTorch is installed (see
+https://pytorch.org/get-started/locally/) and trains in mixed precision. With
+the CPU build everything still runs, too slowly for a real run.

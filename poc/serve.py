@@ -1,7 +1,7 @@
 """The editor with automatic wall detection: milestone M4.
 
     .venv\\Scripts\\python poc/serve.py                    # then open http://localhost:8000
-    .venv\\Scripts\\python poc/serve.py --run runs/cmp-b1/best
+    .venv\\Scripts\\python poc/serve.py --run runs/cmp-b1/best      # the earlier model
 
 Serves this folder as it is, so the editor, the showcase and every link into them
 keep working, and adds one endpoint the editor's Find the wall button calls:
@@ -75,7 +75,7 @@ def handler(model, context, veto_ids, wall_ids, device):
 
 def main():
     p = argparse.ArgumentParser(description="Serve the editor with automatic wall detection")
-    p.add_argument("--run", default=os.path.join(ROOT, "runs", "cmp-b1", "best"), help="checkpoint from training/train.py")
+    p.add_argument("--run", default=os.path.join(ROOT, "runs", "web-b1", "best"), help="checkpoint from training/train.py")
     p.add_argument("--port", type=int, default=8000)
     a = p.parse_args()
     if not os.path.isdir(a.run):

@@ -1,9 +1,11 @@
 """Openly licensed house photos, for trying the before/after app.
 
-    py -3 dataset/fetch_photos.py 40          # -> dataset/demo/*.jpg and dataset/demo/credits.json
+    py -3 dataset/fetch_photos.py 40                          # -> dataset/demo/*.jpg and credits.json
+    py -3 dataset/fetch_photos.py 500 dataset/web/images web  # -> photos for training/pseudo_label.py
 
-These are "before" photos: houses as they stand, to put a stone on. They are not
-labelled and not used for training. They come through Openverse, the open search
+The demo photos are "before" photos: houses as they stand, to put a stone on,
+never trained on. A second folder collects more houses for training; it skips
+every demo photo, so the demo stays a fair test. They come through Openverse, the open search
 engine for Creative Commons media, from Flickr. Only licences that allow
 commercial reuse are kept (CC BY, CC BY-SA, CC0, public domain), since the app
 is for a business, and credits.json records the author, licence and source page
@@ -28,7 +30,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "demo")
 API = "https://api.openverse.org/v1/images/"
 UA = "StoneVisualizer-student-project/0.1 (Fontys ICT; a few dozen openly licensed house photos)"
-QUERIES = ["house facade", "detached house", "plastered house", "suburban house", "house exterior", "cottage house"]
+QUERIES = ["house facade", "detached house", "plastered house", "suburban house", "house exterior", "cottage house",
+           "brick house", "bungalow", "farmhouse", "terraced house", "townhouse", "family home", "house roof",
+           "rendered house", "stucco house", "semi-detached house", "country house", "villa house", "dutch house",
+           "residential street house"]
 COMMERCIAL_OK = {"by", "by-sa", "cc0", "pdm"}
 
 
@@ -54,17 +59,29 @@ def candidates(query, page):
                    "author": r.get("creator") or "unknown"}
 
 
-def main(n=40):
-    os.makedirs(OUT, exist_ok=True)
-    credits_path = os.path.join(OUT, "credits.json")
+def main(n=40, out=OUT, prefix="photo"):
+    sys.stdout.reconfigure(errors="replace")  # titles come in every script; the console may not have them
+    os.makedirs(out, exist_ok=True)
+    credits_path = os.path.join(out, "credits.json")
     credits = {}
     if os.path.exists(credits_path):
         with open(credits_path, encoding="utf-8") as f:
             credits = json.load(f)
     seen = {c["url"] for c in credits.values()}
-    for page in (1, 2):
+    for other in (os.path.join(OUT, "credits.json"), os.path.join(HERE, "web", "images", "credits.json")):
+        if other != credits_path and os.path.exists(other):  # a test photo must never also be a training photo
+            with open(other, encoding="utf-8") as f:
+                seen |= {c["url"] for c in json.load(f).values()}
+    for page in range(1, 13):  # anonymous Openverse stops at 240 results a query
         for q in QUERIES:
-            for c in candidates(q, page):
+            if len(credits) >= n:
+                break
+            try:
+                found = list(candidates(q, page))
+            except urllib.error.HTTPError as e:  # past the last page of a query
+                print("  %s page %d: %s" % (q, page, e))
+                continue
+            for c in found:
                 if len(credits) >= n:
                     break
                 if c["url"] in seen:
@@ -75,17 +92,20 @@ def main(n=40):
                 except Exception as e:  # noqa: BLE001  (one dead link should not stop the rest)
                     print("  skipped %s: %s" % (c["url"], e))
                     continue
-                key = "photo_%03d" % (len(credits) + 1)
+                i = len(credits) + 1
+                while "%s_%03d" % (prefix, i) in credits:  # numbering has gaps where photos were removed
+                    i += 1
+                key = "%s_%03d" % (prefix, i)
                 # A fresh image carries no metadata from the original file.
-                Image.frombytes("RGB", img.size, img.tobytes()).save(os.path.join(OUT, key + ".jpg"), "JPEG", quality=90)
+                Image.frombytes("RGB", img.size, img.tobytes()).save(os.path.join(out, key + ".jpg"), "JPEG", quality=90)
                 credits[key] = c
                 with open(credits_path, "w", encoding="utf-8") as f:  # saved as it goes, so a stop loses nothing
                     json.dump(credits, f, indent=1, ensure_ascii=False)
                 print("%s  %-12s %s" % (key, c["licence"], c["title"][:60]), flush=True)
                 time.sleep(1)
             time.sleep(3)  # Openverse rate-limits anonymous use
-    print("%d photos in %s" % (len(credits), OUT))
+    print("%d photos in %s" % (len(credits), out))
 
 
 if __name__ == "__main__":
-    main(int(sys.argv[1]) if len(sys.argv) > 1 else 40)
+    main(int(sys.argv[1]) if len(sys.argv) > 1 else 40, *sys.argv[2:4])

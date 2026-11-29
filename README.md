@@ -35,7 +35,7 @@ product regardless of how training goes.
 | M1 | Research complete, stack fixed | Segmentation closed: SAM 2 labels, SegFormer-B1 is fine-tuned ([labeller](research/phase1-segmentation/README.md), [model](research/phase1-model-choice/README.md)). Shading and reference sheets recorded. Plane estimation open. |
 | M2 | Dataset labelled (~500 images) | Tooling ready: photo intake and labelling tool. No photos yet |
 | **M3** | **Thin end-to-end slice** | **Done** |
-| M4 | Model integrated | First version: **Find the wall** in the editor (`poc/serve.py`), SegFormer-B1 trained on 606 CMP facades. Roofs still need real labels |
+| M4 | Model integrated | First version: **Find the wall** in the editor and **Add your house** in the showcase (`poc/serve.py`), SegFormer-B1 trained on 606 CMP facades and 228 auto-labelled web houses, roofs included ([building process](research/phase3-auto-wall/README.md)). Paths and fences still need real labels |
 | M5 | Rendering quality complete | Partial — scale anchoring still uses a typed measurement |
 | M6 | Application and site deployed | Partial — company site exists, visualizer not ported |
 | M7 | Validated and documented | Not started |
@@ -140,6 +140,7 @@ effort is deliberately concentrated.
 | `research/phase1-segmentation/` | The M1 segmentation benchmark: script, decision record, result images |
 | `research/phase1-model-choice/` | SegFormer vs Mask2Former: script, decision record, result images |
 | `research/phase1-shading/`, `research/phase1-reference-sheets/` | Decision records for the light map and for capturing material sheets |
+| `research/phase3-auto-wall/` | Building process for M4, finding the wall automatically, by the seven essential questions |
 | `dataset/` | Photo intake and the class set; photos and labels themselves are git-ignored |
 | `labeller/` | The SAM 2 assisted labelling tool, run locally |
 | `training/` | Fine-tuning, evaluation and prediction for the segmentation model |

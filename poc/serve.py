@@ -75,7 +75,7 @@ def handler(model, context, veto_ids, wall_ids, device):
 
 def main():
     p = argparse.ArgumentParser(description="Serve the editor with automatic wall detection")
-    p.add_argument("--run", default=os.path.join(ROOT, "runs", "web-b1", "best"), help="checkpoint from training/train.py")
+    p.add_argument("--run", default=os.path.join(ROOT, "runs", "hand2-ftw8k", "best"), help="checkpoint from training/train.py")
     p.add_argument("--port", type=int, default=8000)
     a = p.parse_args()
     if not os.path.isdir(a.run):

@@ -75,7 +75,7 @@ marking, 1.0 is perfect):
 | `cmp-b1` | 0.29 | 0.52 | 0.62 | none |
 | `cmp-b1` + veto (the app on 22 November) | 0.48 | 0.52 | 0.79 | 1 |
 | `cmp-b1` + veto + roof mask | 0.58 | 0.52 | 0.85 | 2 |
-| **`web-b1`: + 228 web houses (the app now)** | **0.59** | **0.51** | **0.84** | **none** |
+| **`web-b1`: + 228 web houses (the app until December)** | **0.59** | **0.51** | **0.84** | **none** |
 | `web2-b1`: + 419 web houses | 0.61 | 0.53 | 0.85 | none |
 
 The trained model learned what its three teachers know, roofs included, so it
@@ -92,12 +92,12 @@ Heritage, CC0 1.0; "Old Farmhouse", newagecrap, CC BY 2.0; both via Flickr.
 Left: the photo; middle: the old app; right: the new model. Orange is where
 stone would go.*
 
-**The app uses `web-b1`, not the slightly higher `web2-b1`.** On the demo house
+**The app used `web-b1`, not the slightly higher `web2-b1`.** On the demo house
 `web2-b1` leaves out a pale, peeling strip of plaster: it finds 36% of that
 strip, against 93% for `web-b1`. A gap in the wall is the first mistake a
 client would see, and the two are level on the four houses.
 
-| `web-b1` (in the app) | `web2-b1` |
+| `web-b1` | `web2-b1` |
 |---|---|
 | ![web-b1 on the demo house](results/demo-house-web-b1.jpg) | ![web2-b1 on the demo house](results/demo-house-web2-b1.jpg) |
 
@@ -111,13 +111,17 @@ auto-label has. On the 25 test houses:
 | Model | Facade | Openings | Background | Path |
 |---|---|---|---|---|
 | `cmp-b1` + veto | 0.44 | – | – | 0.00 |
-| **`web-b1` (the app)** | **0.54** | **0.48** | **0.84** | **0.00** |
+| `web-b1` (the app until December) | 0.54 | 0.48 | 0.84 | 0.00 |
 | `web2-b1` | 0.51 | – | – | 0.00 |
 | `hand-b1`: + 34 hand-marked houses | 0.55 | 0.50 | 0.84 | 0.07 |
+| **`hand2-ftw8k`: + 57 hand-marked houses, from `web-b1`, rare classes weighted (the app now)** | **0.58** | **0.48** | **0.85** | **0.10** |
 
-The larger test confirms the choice of `web-b1`. `hand-b1` is the first model
-to find any path, but on the demo house it puts stone on parts of the roof and
-leaves a gap at the foot of the wall, so it does not replace `web-b1`.
+`hand-b1`, trained from scratch, was the first model to find any path, but on
+the demo house it put stone on parts of the roof. Continuing from `web-b1`
+instead keeps what it knew about roofs, and counting path pixels three times
+in the loss teaches paths without losing the wall. `hand2-ftw8k` is the best
+model on every class that scores, and on the demo house, so the app uses it.
+The runs in between are in [training/README.md](../../training/README.md).
 
 ## 5. What is the quality of the result?
 

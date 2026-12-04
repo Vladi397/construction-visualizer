@@ -61,6 +61,15 @@ class PseudoLabel(unittest.TestCase):
         np.testing.assert_array_equal(out, [[0, 0, 255, 7]])  # an opening on a roof stays an opening
 
 
+class ClassWeights(unittest.TestCase):
+    def test_named_classes_get_their_weight_and_the_rest_one(self):
+        classes = [{"id": 0, "name": "background"}, {"id": 1, "name": "facade"}, {"id": 2, "name": "path"}]
+        self.assertIsNone(train.class_weights([], classes, "cpu"))
+        self.assertEqual(train.class_weights(["path=3"], classes, "cpu").tolist(), [1.0, 1.0, 3.0])
+        with self.assertRaises(SystemExit):
+            train.class_weights(["roof=2"], classes, "cpu")
+
+
 class Pipeline(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

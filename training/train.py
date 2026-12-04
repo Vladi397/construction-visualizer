@@ -85,6 +85,20 @@ def lr_at(it, total, base, warmup):
     return base * (1 - (it - warmup) / max(1, total - warmup)) ** 1.0
 
 
+def class_weights(pairs, classes, device):
+    """["path=3", "step=3"] -> a weight per class id, 1 for the rest; None when no weights are given."""
+    if not pairs:
+        return None
+    ids = {c["name"]: c["id"] for c in classes}
+    w = torch.ones(len(classes))
+    for pair in pairs:
+        name, _, value = pair.partition("=")
+        if name not in ids:
+            sys.exit("--class-weight: no class called %r; the classes are %s" % (name, ", ".join(ids)))
+        w[ids[name]] = float(value)
+    return w.to(device)
+
+
 def save(model, classes_path, path):
     model.save_pretrained(path)
     shutil.copyfile(classes_path, os.path.join(path, "classes.json"))
@@ -110,6 +124,8 @@ def main(argv=None):
     p.add_argument("--device", default="auto")
     p.add_argument("--workers", type=int, default=0)
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--class-weight", nargs="*", default=[], metavar="NAME=W",
+                   help="weigh a class's pixels in the loss, e.g. path=3 step=3, so rare classes are not drowned out")
     a = p.parse_args(argv)
 
     random.seed(a.seed); np.random.seed(a.seed); torch.manual_seed(a.seed)
@@ -127,6 +143,7 @@ def main(argv=None):
     print("%d photos: %d train, %d validation · %s on %s%s" % (
         len(pairs), len(train), len(val), a.model, device, " (mixed precision)" if amp else ""), flush=True)
 
+    weight = class_weights(a.class_weight, classes, device)
     model = build_model(a.model, classes, ignore).to(device).train()
     head = [p for n, p in model.named_parameters() if n.startswith("decode_head")]
     body = [p for n, p in model.named_parameters() if not n.startswith("decode_head")]
@@ -157,7 +174,13 @@ def main(argv=None):
         for g, mult in zip(opt.param_groups, (1, 10)):
             g["lr"] = lr_at(it, a.iters, a.lr, warmup) * mult
         with torch.autocast(device.type, enabled=amp):
-            loss = model(pixel_values=pixels.to(device), labels=labels.to(device)).loss
+            if weight is None:
+                loss = model(pixel_values=pixels.to(device), labels=labels.to(device)).loss
+            else:  # the same loss SegFormer computes, with per-class weights
+                labels = labels.to(device)
+                logits = torch.nn.functional.interpolate(model(pixel_values=pixels.to(device)).logits,
+                                                         size=labels.shape[-2:], mode="bilinear", align_corners=False)
+                loss = torch.nn.functional.cross_entropy(logits.float(), labels, weight=weight, ignore_index=ignore)
         opt.zero_grad(set_to_none=True)
         scaler.scale(loss).backward()
         scaler.step(opt)

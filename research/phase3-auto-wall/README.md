@@ -103,6 +103,22 @@ client would see, and the two are level on the four houses.
 
 *Photo: "Street house facade @ Lund", bjaglin, CC BY 2.0, via Flickr.*
 
+**A larger test, and hand labels.** Four houses is a small test, so 25 of the
+150 test photos were marked by hand, and 34 web houses were marked by hand for
+training (`labeller/mark.py`), with paths, steps and plinths, which no
+auto-label has. On the 25 test houses:
+
+| Model | Facade | Openings | Background | Path |
+|---|---|---|---|---|
+| `cmp-b1` + veto | 0.44 | – | – | 0.00 |
+| **`web-b1` (the app)** | **0.54** | **0.48** | **0.84** | **0.00** |
+| `web2-b1` | 0.51 | – | – | 0.00 |
+| `hand-b1`: + 34 hand-marked houses | 0.55 | 0.50 | 0.84 | 0.07 |
+
+The larger test confirms the choice of `web-b1`. `hand-b1` is the first model
+to find any path, but on the demo house it puts stone on parts of the roof and
+leaves a gap at the foot of the wall, so it does not replace `web-b1`.
+
 ## 5. What is the quality of the result?
 
 **Good enough to demo on a clear, front-on house; not yet good enough to hand
@@ -148,17 +164,21 @@ What does not work yet:
 
 Limits of this validation, stated plainly: **four hand-marked houses is a small
 test set.** The step from 0.48 to 0.59 is a clear signal, not a precise number.
+The 25 hand-marked test houses confirm the order (0.44 → 0.54), but even 25
+cannot separate models a point or two apart, which is why the demo house
+still has the last word.
 The validation score printed during the web training (0.71–0.73) is measured
 partly against auto-labels, so it says how well the model agrees with its
 teachers, not how right it is.
 
 ## 7. What are your next steps?
 
-1. **Hand-mark 20–30 of the test photos** in the labelling tool, so quality has
-   a real number instead of four houses' worth.
+1. ~~Hand-mark 20–30 of the test photos~~ Done: 25 test houses and 34
+   training houses, see the table in section 4.
 2. **Label 50–100 houses from my father's clients**, with roofs, paths and
-   fences, and retrain (M2). Real labels fix what auto-labels cannot: paths,
-   plinths, metal roofs.
+   fences, and retrain (M2). 34 hand-marked web houses moved paths from 0 to
+   0.07: the method works, it needs more houses, and real client houses are
+   the ones that matter.
 3. **Photograph the stone sheets** the company actually sells, so the preview
    shows the real catalogue (M5).
 4. **Try it with clients** and compare previews with finished jobs (M7).

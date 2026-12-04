@@ -140,6 +140,40 @@ houses, but `web2-b1` leaves out a pale, peeling strip of plaster on the demo
 house (`demo-house.jpg`: 36% of that strip found against 93%), and a gap in
 the wall is the mistake a client sees first.
 
+## The third run: 34 houses marked by hand
+
+```sh
+.venv\Scripts\python labeller/mark.py grid  dataset/hand web_008 web_026     # photos with a 0-1000 grid
+.venv\Scripts\python labeller/mark.py apply dataset/hand marks.json          # written marks -> labels + overlays
+.venv\Scripts\python training/train.py --data dataset dataset/web dataset/hand dataset/hand dataset/hand --name hand-b1 --iters 8000 --eval-every 1000 --workers 4 --test dataset/hand-test
+.venv\Scripts\python training/score.py dataset/hand-test runs/web-b1/best runs/hand-b1/best
+```
+
+The auto-labels can only teach what their teachers know, so paths, steps and
+plinths stayed at 0. 34 web houses were marked by hand with `mark.py`
+(facade, openings, roof as background, paths, steps, plinths, and *unsure*
+where a tree or fence hides the wall), each checked on its overlay before it
+counted. Eight more were dropped: night shots, infrared and black-and-white
+prints, and one building already in the set. Their auto-labels were removed
+from `dataset/web`, so no photo has two answers. The hand set is repeated
+three times in training so 34 clean labels weigh against 385 auto ones.
+20 minutes on the GPU, below 80 °C.
+
+Scored on 25 test houses marked by hand (`dataset/hand-test`, never trained
+on), which replace the four showcase houses as the test:
+
+| | Facade | Openings | Background | Path | Step | Plinth |
+|---|---|---|---|---|---|---|
+| **`web-b1` (in the app)** | 0.54 | 0.48 | 0.84 | 0.00 | 0.00 | 0.00 |
+| `hand-b1` | 0.55 | 0.50 | 0.84 | 0.07 | 0.01 | 0.00 |
+
+The context veto changes neither model's score. `hand-b1` is the first model
+to find any path, but the gain on walls is within what 25 photos can measure,
+and on the demo house it puts stone on patches of the corrugated roof and
+leaves out the pale strip at the foot of the wall, the two mistakes a client
+sees first. So the app keeps `web-b1`. 34 houses are enough to start teaching
+paths, not enough to change the wall.
+
 ## Tests
 
 ```sh

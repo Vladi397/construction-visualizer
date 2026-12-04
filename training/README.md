@@ -245,6 +245,40 @@ Tried and dropped:
 the GPU reaches 82 °C and resumes it at 72 °C (it paused once, at 82 °C, and
 resumed 20 s later at 60 °C).
 
+## Where the wall stops improving
+
+`training/score.py` now also prints the wall the way the app paints it
+(facade + plinth against everything else, with test-time augmentation), and
+`training/compare.py` resamples the 37 test photos 2000 times to say whether a
+difference between two models is real:
+
+```sh
+.venv\Scripts\python training/compare.py runs/hand2-ftw8k/best runs/new/best
+```
+
+| Tried after `hand2-ftw8k` | Wall | vs the app | Paths | Steps |
+|---|---|---|---|---|
+| **`hand2-ftw8k` (the app)** | **0.581** | | 0.08 | 0.03 |
+| `web-b1`, the app before it | 0.554 | worse in all resamples | 0.00 | 0.00 |
+| weights ×5 (`w5`) | 0.570 | not shown different | 0.13 | 0.07 |
+| 77 hand houses, weights ×5 (`h77-w5`) | 0.569 | not shown different | 0.07 | 0.11 |
+| 768 px crops, weights ×5 (`c768-w5`) | 0.550 | worse | **0.27** | **0.21** |
+| 768 px crops, no weights (`c768`) | 0.556 | worse in 96% | 0.07 | 0.00 |
+| web set relabelled by `hand2-ftw8k` (`st-w3`) | 0.568 | not shown different | 0.09 | 0.11 |
+| `hand2-ftw8k` trained on, all new data (`ftw8k-plus`) | 0.565 | not shown different | 0.09 | 0.14 |
+| removing specks from the mask afterwards | 0.584 | +0.003, not worth it | | |
+
+The switch from `web-b1` to `hand2-ftw8k` was a real gain; nothing since has
+moved the wall beyond what 37 photos can tell apart. Looking at the photos it
+gets wrong says why: it paints **garden walls and a neighbour's house**, and
+**window frames** in dark timber, and it misses **mossy green slate**. Those
+take judgement about which wall belongs to the house, which web photos labelled
+by other models cannot teach. Larger crops (more of the scene at once) teach
+paths and steps much better (0.27 and 0.21), but cost the wall a little; that
+model is the one to start from when the app learns to lay paths.
+
+The next real step is labelled photos of the houses the company works on.
+
 ## Tests
 
 ```sh

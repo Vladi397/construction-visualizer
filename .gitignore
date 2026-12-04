@@ -29,6 +29,7 @@ dataset/manifest.json
 dataset/external/
 dataset/demo/
 dataset/web/
+dataset/hand-test/
 
 # --- Machine learning artefacts (phase 3) -------------------------
 # Weights and checkpoints are too large for git. Keep them out and

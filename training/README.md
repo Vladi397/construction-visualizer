@@ -222,6 +222,29 @@ Paths and steps gain most: they are small at one size and clearer at another.
 `training/score.py` prints this as the `tta` row, `predict.py --tta` does it
 for one photo.
 
+## A bigger test set, and what did not work
+
+The test set grew from 25 to 37 hand-marked photos (`dataset/hand-test`), taken
+from the 150 test photos as they come: a close-up of a brick shopfront, a villa
+far off in a jungle, a house behind trees, a stone cottage under roses. Four
+were left out (a sign, a Lego figure, a painting filter, a collage of prints).
+On 37 photos (`tta` = the app's three sizes + mirror):
+
+| | Facade | Openings | Path | Step | Mean |
+|---|---|---|---|---|---|
+| `web-b1` | 0.54 | 0.53 | 0.00 | 0.00 | 0.319 |
+| **`hand2-ftw8k` (the app)** | **0.57** | **0.54** | **0.08** | **0.03** | **0.345** |
+| `w5`: rare classes weighted ×5 | 0.56 | 0.53 | 0.13 | 0.07 | 0.357 |
+
+Tried and dropped:
+- **SegFormer-B2.** At batch 2 it fills 2.9 of the laptop's 4 GB and ran at a
+  third of B1's speed (500 steps in 9 minutes). Not worth an evening of GPU.
+- **More copies of the hand set** (`hand3`): it starts memorising 57 houses.
+
+`training/gpu_guard.py` runs beside every training: it pauses training when
+the GPU reaches 82 °C and resumes it at 72 °C (it paused once, at 82 °C, and
+resumed 20 s later at 60 °C).
+
 ## Tests
 
 ```sh

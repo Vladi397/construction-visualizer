@@ -170,7 +170,10 @@ Limits of this validation, stated plainly: **four hand-marked houses is a small
 test set.** The step from 0.48 to 0.59 is a clear signal, not a precise number.
 The 25 hand-marked test houses confirm the order (0.44 → 0.54), but even 25
 cannot separate models a point or two apart, which is why the demo house
-still has the last word.
+still has the last word. The test set has since grown to 37 photos, and
+`training/compare.py` resamples them 2000 times: `hand2-ftw8k` beats `web-b1`
+on the wall in every resample, and none of the eight models tried after it is
+shown to be better (see [training/README.md](../../training/README.md)).
 The validation score printed during the web training (0.71–0.73) is measured
 partly against auto-labels, so it says how well the model agrees with its
 teachers, not how right it is.

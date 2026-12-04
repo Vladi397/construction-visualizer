@@ -2,8 +2,8 @@
 
     .venv\\Scripts\\python training/score.py dataset/hand-test runs/cmp-b1/best runs/web-b1/best
 
-Prints per-class IoU for each checkpoint, on its own and with predict.veto, the
-way poc/serve.py runs it. Pixels marked unsure (255) are not scored.
+Prints per-class IoU for each checkpoint, on its own, with predict.veto, and with
+the test-time augmentation poc/serve.py uses (predict.TTA). Pixels marked unsure (255) are not scored.
 """
 import os
 import sys
@@ -27,13 +27,14 @@ def main(folder, runs, device="cuda"):
         model, classes = predict.load(run, device)
         wall = [c["id"] for c in classes if c["name"] in WALL]
         n = len(classes)
-        conf = {"alone": np.zeros((n, n), np.int64), "veto": np.zeros((n, n), np.int64)}
+        conf = {k: np.zeros((n, n), np.int64) for k in ("alone", "veto", "tta")}
         for _, ip, lp in pairs:
             rgb = Image.open(ip).convert("RGB")
             gt = np.asarray(Image.open(lp)).astype(np.int64)
             raw = predict.segment(model, rgb, device=device)
             vetoed = predict.veto(raw, predict.segment(context, rgb, device=device), veto_ids, wall)
-            for k, p in (("alone", raw), ("veto", vetoed)):
+            tta = predict.segment(model, rgb, device=device, **predict.TTA)
+            for k, p in (("alone", raw), ("veto", vetoed), ("tta", tta)):
                 conf[k] += train.confusion(p.astype(np.int64), gt, n, 255)
         for k, c in conf.items():
             per, miou = train.scores(c, classes)

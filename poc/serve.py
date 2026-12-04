@@ -62,7 +62,7 @@ def handler(model, context, veto_ids, wall_ids, device):
             except (UnidentifiedImageError, OSError):
                 return self.error(400, "that is not a photo")
             with lock:
-                label = predict.segment(model, rgb, device=device)
+                label = predict.segment(model, rgb, device=device, **predict.TTA)
                 label = predict.veto(label, predict.segment(context, rgb, device=device), veto_ids, wall_ids)
             rgba = np.zeros(label.shape + (4,), np.uint8)
             rgba[np.isin(label, wall_ids)] = 255

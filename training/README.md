@@ -205,6 +205,23 @@ covers the pale strip `web2-b1` and `hand-b1` left out, and cuts round the door
 more tightly than `web-b1`, so `poc/serve.py` now uses it. Steps and plinths
 still score 0: about 20 houses with a step is not enough.
 
+## Looking twice: test-time augmentation
+
+`predict.segment(..., **predict.TTA)` runs the model on the photo at three
+sizes (768, 1024 and 1280 px on the long side) and on its mirror image, and
+averages the class probabilities before choosing. No training, six passes
+instead of one: 0.8 s a photo on the GPU. On the 25 test houses with
+`hand2-ftw8k`:
+
+| | Facade | Openings | Background | Path | Step | Mean |
+|---|---|---|---|---|---|---|
+| one pass | 0.58 | 0.48 | 0.85 | 0.10 | 0.00 | 0.336 |
+| three sizes + mirror (the app) | 0.58 | 0.50 | 0.86 | 0.12 | 0.04 | 0.348 |
+
+Paths and steps gain most: they are small at one size and clearer at another.
+`training/score.py` prints this as the `tta` row, `predict.py --tta` does it
+for one photo.
+
 ## Tests
 
 ```sh

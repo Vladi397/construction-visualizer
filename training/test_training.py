@@ -111,6 +111,9 @@ class Pipeline(unittest.TestCase):
         label = predict.segment(model, rgb, long_side=512)
         self.assertEqual(label.shape, (rgb.height, rgb.width))
         self.assertTrue(set(np.unique(label).tolist()) <= {c["id"] for c in classes})
+        tta = predict.segment(model, rgb, long_side=512, **predict.TTA)  # several sizes + mirror, as the app runs it
+        self.assertEqual(tta.shape, label.shape)
+        self.assertTrue(set(np.unique(tta).tolist()) <= {c["id"] for c in classes})
 
 
 if __name__ == "__main__":

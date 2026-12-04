@@ -31,6 +31,7 @@ dataset/demo/
 dataset/web/
 dataset/hand-test/
 dataset/hand/
+dataset/web-st/
 
 # --- Machine learning artefacts (phase 3) -------------------------
 # Weights and checkpoints are too large for git. Keep them out and
